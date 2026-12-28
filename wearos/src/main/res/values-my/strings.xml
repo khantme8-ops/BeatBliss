@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">ချိတ်ဆက်နေသည်…</string>
+    <string name="no_phone_title">ဖုန်း မချိတ်ဆက်ထားပါ</string>
+    <string name="no_phone_body">ဖုန်းမှာ BeatBliss ကို ဖွင့်ပြီး နာရီနဲ့ နီးနီးထားပါ။</string>
+    <string name="retry">ထပ်ကြိုးစားရန်</string>
+    <string name="nothing_playing">မဖွင့်ထားပါ</string>
+    <string name="nothing_playing_body">ဖုန်းက BeatBliss မှာ တစ်ခုခု ဖွင့်ပါ။</string>
+    <string name="resume">ဆက်ဖွင့်ရန်</string>
+    <string name="up_next">နောက်လာမည်</string>
+    <string name="queue_empty">နောက်လာမယ့်ဟာ မရှိပါ</string>
+    <string name="loading">တင်နေသည်…</string>
+    <string name="playing_now">အခု ဖွင့်နေသည်</string>
+    <string name="more">နောက်ထပ်</string>
+    <string name="shuffle">ကျပန်းရောရန်</string>
+    <string name="repeat">ထပ်ဖွင့်ရန်</string>
+    <string name="repeat_off">ပိတ်ထားသည်</string>
+    <string name="repeat_all">အားလုံး</string>
+    <string name="repeat_one">တစ်ပုဒ်</string>
+    <string name="on">ဖွင့်ထားသည်</string>
+    <string name="off">ပိတ်ထားသည်</string>
+    <string name="love">နှစ်သက်သည်</string>
+    <string name="loved">နှစ်သက်ထားသည်</string>
+    <string name="volume">အသံအကျယ်</string>
+    <string name="on_phone">ဖုန်းမှာ</string>
+    <string name="play">ဖွင့်ရန်</string>
+    <string name="pause">ခဏရပ်ရန်</string>
+    <string name="next">နောက်တစ်ပုဒ်</string>
+    <string name="previous">အရင်တစ်ပုဒ်</string>
+    <string name="output">အသံထွက်</string>
+    <string name="this_watch">ဒီနာရီ</string>
+    <string name="watch_speaker">နာရီစပီကာ သို့မဟုတ် နားကြပ်</string>
+    <string name="on_phone_output">ဖုန်းမှာ</string>
+    <string name="phone_speaker">ဖုန်းစပီကာ</string>
+    <string name="wired_headphones">ကြိုးနားကြပ်</string>
+    <string name="usb_audio">USB အသံ</string>
+    <string name="hdmi">HDMI</string>
+    <string name="other_output">အခြားအသံထွက်</string>
+    <string name="moving_to_watch">နာရီကို ရွှေ့နေသည်…</string>
+    <string name="update_channel">အပ်ဒိတ်များ</string>
+    <string name="update_ready">BeatBliss အပ်ဒိတ် အဆင်သင့်ဖြစ်ပြီ</string>
+    <string name="update_tap">ဖုန်းကနေ အပ်ဒိတ်ကို တပ်ဆင်ဖို့ နှိပ်ပါ။</string>
+</resources>

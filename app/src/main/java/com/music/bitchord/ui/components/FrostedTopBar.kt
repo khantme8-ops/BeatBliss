@@ -513,10 +513,30 @@ private fun artworkPageSurface(
 }
 
 /**
+ * The Settings gear, sitting beside the account photo in the bar. Settings
+ * used to hide behind the profile tap; it has its own button now, so the
+ * profile only ever opens the Google account sheet.
+ */
+@Composable
+fun TopBarSettingsButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            SfIcons.Settings,
+            contentDescription = stringResource(R.string.settings),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
  * The account affordance at the right end of the bar.
  *
  * It is the signed-in Google account's own photo — the same one YouTube Music
- * shows there — and tapping it opens Settings, where the account lives. Signed
+ * shows there — and tapping it opens the account sheet (Google sign-in /
+ * switch account) only; Settings has its own gear button beside it. Signed
  * out, or before the account menu has come back, it falls back to a person
  * glyph on a filled circle so the tap target never disappears.
  *

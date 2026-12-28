@@ -112,7 +112,7 @@ android {
         // Which release assets are this app's: the phone and TV APKs ship in
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
-        buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChord-\"")
+        buildConfigField("String", "UPDATE_APK_PREFIX", "\"BeatBliss-\"")
     }
 
     splits {
@@ -145,7 +145,7 @@ android {
         create("dev") {
             dimension = "env"
             applicationId = "com.dev.bitchord"
-            resValue("string", "app_name", "BitChord Dev")
+            resValue("string", "app_name", "BeatBliss Dev")
         }
         create("prod") {
             dimension = "env"
@@ -586,3 +586,38 @@ if (providers.gradleProperty("bitchord.bundleWear").orNull != "false" && findPro
         variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
     }
 }
+
+/*
+ * BeatBliss fonts (Inter + Noto Sans Myanmar, both OFL — see docs/NOTICE-*.txt).
+ * The TTFs are not committed (binary); they are fetched from Google Fonts'
+ * CDN on first build if missing, so a fresh checkout / CI builds the same.
+ */
+val beatBlissFonts = mapOf(
+    "inter_regular.ttf" to "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf",
+    "inter_medium.ttf" to "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuI6fMZg.ttf",
+    "inter_semibold.ttf" to "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf",
+    "inter_bold.ttf" to "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf",
+    "inter_extrabold.ttf" to "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf",
+    "noto_sans_myanmar_regular.ttf" to "https://fonts.gstatic.com/s/notosansmyanmar/v27/AlZU_y1ZtY3ymOryg38hOCSdOnFq0FP9_gnYM_ME0QeqLzz8-kqmtY3KLEbEGTOZltU.ttf",
+    "noto_sans_myanmar_medium.ttf" to "https://fonts.gstatic.com/s/notosansmyanmar/v27/AlZU_y1ZtY3ymOryg38hOCSdOnFq0FP9_gnYM_ME0QeqLzz8-kqmtY3KLEbEGQGZltU.ttf",
+    "noto_sans_myanmar_semibold.ttf" to "https://fonts.gstatic.com/s/notosansmyanmar/v27/AlZU_y1ZtY3ymOryg38hOCSdOnFq0FP9_gnYM_ME0QeqLzz8-kqmtY3KLEbEGe2eltU.ttf",
+    "noto_sans_myanmar_bold.ttf" to "https://fonts.gstatic.com/s/notosansmyanmar/v27/AlZU_y1ZtY3ymOryg38hOCSdOnFq0FP9_gnYM_ME0QeqLzz8-kqmtY3KLEbEGdSeltU.ttf",
+    "noto_sans_myanmar_extrabold.ttf" to "https://fonts.gstatic.com/s/notosansmyanmar/v27/AlZU_y1ZtY3ymOryg38hOCSdOnFq0FP9_gnYM_ME0QeqLzz8-kqmtY3KLEbEGbOeltU.ttf",
+)
+val fetchBeatBlissFonts = tasks.register("fetchBeatBlissFonts") {
+    val fontDir = layout.projectDirectory.dir("src/main/res/font").asFile
+    outputs.dir(fontDir)
+    doLast {
+        fontDir.mkdirs()
+        beatBlissFonts.forEach { (name, url) ->
+            val target = fontDir.resolve(name)
+            if (!target.exists() || target.length() == 0L) {
+                logger.lifecycle("Downloading font $name")
+                java.net.URI(url).toURL().openStream().use { input ->
+                    target.outputStream().use { input.copyTo(it) }
+                }
+            }
+        }
+    }
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(fetchBeatBlissFonts) }

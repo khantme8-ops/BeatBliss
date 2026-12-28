@@ -308,6 +308,7 @@ import com.music.bitchord.ui.components.MiniPlayer
 import com.music.bitchord.ui.components.QueueActionNotice
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.TopBarAccountButton
+import com.music.bitchord.ui.components.TopBarSettingsButton
 import com.music.bitchord.ui.screens.SegmentedControl
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.sharedui.resources.Res as SharedRes
@@ -4472,17 +4473,22 @@ private fun BitChordApp(
                                 }
                                 // Not on a release page, whose pill already carries
                                 // three of its own controls — Apple Music leaves the
-                                // profile off its album pages too.
-                                if (!isReleaseDetail) TopBarAccountButton(
-                                    account = account,
-                                    onClick = {
-                                        if (signedIn) {
-                                            viewModel.loadChannels()
+                                // profile off its album pages too. The gear beside
+                                // the photo is Settings' own way in; the photo
+                                // itself only opens the Google account sheet.
+                                if (!isReleaseDetail) {
+                                    TopBarSettingsButton(
+                                        onClick = { navigator.push(AppRoute.Settings) },
+                                    )
+                                    TopBarAccountButton(
+                                        account = account,
+                                        onClick = {
+                                            if (signedIn) viewModel.loadChannels()
                                             showAccountSelector = true
-                                        } else navigator.push(AppRoute.Settings)
-                                    },
-                                    onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
-                                )
+                                        },
+                                        onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
+                                    )
+                                }
                             }
                         },
                     )
@@ -6068,10 +6074,6 @@ private fun BitChordApp(
                 onRemoveAccount = { selected ->
                     viewModel.removeAccount(selected.accountId)
                     showAccountSelector = false
-                },
-                onOpenSettings = {
-                    showAccountSelector = false
-                    navigator.push(AppRoute.Settings)
                 },
                 onDismiss = { showAccountSelector = false },
             )

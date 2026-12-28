@@ -78,18 +78,18 @@ object AppUpdateChecker {
     private var activeCall: Call? = null
 
     /**
-     * Where releases are published, from v1.12 on. Builds before v1.11.1 still
-     * ask the repo's old address, kushagrasinghx/BitChord, and reach these
-     * releases only through GitHub's redirect for a transferred repo, which
-     * lasts as long as no new repo takes that old name.
+     * Where BeatBliss releases are published. Tags are "v<semver>-beatbliss"
+     * (e.g. v1.0.0-beatbliss); [candidateFrom] strips the "v" and [isNewer]
+     * compares the numeric parts, so the suffix never blocks an update prompt
+     * for a higher version.
      */
-    private const val RELEASE_REPO = "TeamBitChord/BitChord"
+    private const val RELEASE_REPO = "khantme8-ops/BeatBliss"
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
     /** Newest first; how far back the TV app looks for the last release that shipped it. */
     private fun recentReleasesUrl(repo: String) = "${releasesUrl(repo)}?per_page=30"
-    private const val TV_APK_PREFIX = "BitChordTV-"
+    private const val TV_APK_PREFIX = "BeatBlissTV-"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -298,7 +298,7 @@ object AppUpdateChecker {
         _download.value = DownloadState.Downloading(0f)
 
         val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
-        val target = File(dir, "bitchord-${info.version}.apk")
+        val target = File(dir, "beatbliss-${info.version}.apk")
         val partial = File(dir, target.name + PARTIAL_SUFFIX)
         // Drop anything that isn't this version's partial download.
         dir.listFiles()?.forEach { if (it != partial) it.delete() }

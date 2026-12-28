@@ -140,11 +140,15 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
- * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
- * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
- * app shipped with before that, every weight its own and spaced tight.
+ * How the app's type is set. [DEFAULT] draws SF Pro Display each weight one
+ * cut lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut
+ * the app shipped with before that, every weight its own and spaced tight;
+ * [MYANMAR] sets everything in Noto Sans Myanmar (SIL OFL 1.1, bundled in
+ * res/font) so Burmese text renders in a proper Myanmar face — its Latin
+ * glyphs cover English labels too. [INTER] is Inter (SIL OFL 1.1), the clean
+ * grotesque in the style of Claude's UI type; it is not Anthropic's own font.
  */
-enum class AppFont { DEFAULT, LEGACY }
+enum class AppFont { DEFAULT, LEGACY, MYANMAR, INTER }
 
 /**
  * Which of the equaliser's two tabs is driving the sound.
@@ -280,7 +284,7 @@ object AppSettings {
     val wifiOnlyDownloads = MutableStateFlow(true)
 
     /**
-     * Keep ordinary downloads in Music/BitChord where other music apps can see
+     * Keep ordinary downloads in Music/BeatBliss where other music apps can see
      * them. Off (the default) keeps downloads in this app's private storage.
      * HLS downloads always stay private because they are a playlist package,
      * not one portable audio file.

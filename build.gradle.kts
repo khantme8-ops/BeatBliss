@@ -33,6 +33,14 @@ buildscript {
     }
 }
 /*
+ * BeatBliss versioning: versionName is plain semver ("1.0.0"), release tags
+ * are "v<versionName>-beatbliss" (e.g. v1.0.0-beatbliss) and APK assets are
+ * "BeatBliss-v<versionName>_<abi>.apk". AppUpdateChecker strips the "v" and
+ * compares numeric parts, so a higher semver tag always prompts; the
+ * "-beatbliss" suffix only marks the tag, never the versionName. versionCode
+ * must only ever increase — the first BeatBliss build already shipped 48
+ * (inherited from BitChord 1.12), so BeatBliss 1.0.0 was 49, 1.1.0 is 50.
+ *
  * The version of the phone app and of the watch app that ships inside it, in
  * one place. The watch has to move with the phone: it is installed and updated
  * from the phone's own APK (see app/build.gradle.kts), and Android refuses an
@@ -41,8 +49,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["bitchordVersionCode"] = 48
-extra["bitchordVersionName"] = "1.12"
+extra["bitchordVersionCode"] = 50
+extra["bitchordVersionName"] = "1.1.0"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

@@ -68,6 +68,17 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // The alternate-icon picker is gone and its aliases with it. An install
+        // that had picked one has LauncherDefault disabled in PackageManager,
+        // which would leave it with no home-screen entry after updating;
+        // re-enable the one remaining alias whenever the process starts.
+        runCatching {
+            packageManager.setComponentEnabledSetting(
+                android.content.ComponentName(packageName, "com.music.bitchord.LauncherDefault"),
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP,
+            )
+        }
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
         AndroidStreamHooks.installEarly()

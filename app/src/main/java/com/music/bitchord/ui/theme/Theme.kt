@@ -132,6 +132,57 @@ val Vazirmatn = FontFamily(
     Font(R.font.vazirmatn_extrabold, FontWeight.W800),
 )
 
+/**
+ * Noto Sans Myanmar for the Burmese font option ([AppFont.MYANMAR]).
+ * Letter spacing stays at 0: Myanmar script stacks marks above and below the
+ * baseline, and tight tracking breaks the shaping. Latin is in the font, so
+ * English labels stay in the same family instead of falling back.
+ */
+val NotoSansMyanmar = FontFamily(
+    Font(R.font.noto_sans_myanmar_regular, FontWeight.W400),
+    Font(R.font.noto_sans_myanmar_medium, FontWeight.W500),
+    Font(R.font.noto_sans_myanmar_semibold, FontWeight.W600),
+    Font(R.font.noto_sans_myanmar_bold, FontWeight.W700),
+    Font(R.font.noto_sans_myanmar_extrabold, FontWeight.W800),
+)
+
+private val MyanmarTypography = Typography(
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
+).withFamily(NotoSansMyanmar)
+
+/**
+ * Inter for the "Inter (Claude style)" font option ([AppFont.INTER]): the
+ * open grotesque closest to Claude's UI type, not Anthropic's own face.
+ * Slightly tight tracking, as Inter is spaced wide by default.
+ */
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.W400),
+    Font(R.font.inter_medium, FontWeight.W500),
+    Font(R.font.inter_semibold, FontWeight.W600),
+    Font(R.font.inter_bold, FontWeight.W700),
+    Font(R.font.inter_extrabold, FontWeight.W800),
+)
+
+private val InterTypography = Typography(
+    displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
+    headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
+    headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
+    titleLarge = TextStyle(fontWeight = FontWeight.W700, fontSize = 20.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 16.sp),
+    bodyLarge = TextStyle(fontWeight = FontWeight.W400, fontSize = 16.sp),
+    bodyMedium = TextStyle(fontWeight = FontWeight.W400, fontSize = 14.sp),
+    labelMedium = TextStyle(fontWeight = FontWeight.W600, fontSize = 12.sp),
+    labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp),
+).withFamily(Inter)
+
 private val VazirmatnTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp),
@@ -174,6 +225,8 @@ fun BitChordTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = when {
             isPersian -> VazirmatnTypography
+            font == AppFont.MYANMAR -> MyanmarTypography
+            font == AppFont.INTER -> InterTypography
             font == AppFont.LEGACY -> LegacyTypography
             else -> BitChordTypography
         },
