@@ -5,9 +5,11 @@
 
 <img src="Logo.png" alt="BitChord app icon" width="200" />
 
-# BitChord
+# BeatBliss
 
 ### Aesthetic YouTube Music Client
+
+BeatBliss is a fork of [BitChord](https://github.com/TeamBitChord/BitChord) by Kushagra Singh and the TeamBitChord contributors, rebranded and maintained by [Hein Min Khant](https://github.com/khantme8-ops). All credit for the original app goes to its creators. BeatBliss is free software under the GNU General Public License v3.0, the same license as BitChord; see [LICENSE](LICENSE).
 
 <br/>
 

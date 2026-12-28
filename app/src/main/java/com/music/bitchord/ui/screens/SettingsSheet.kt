@@ -2371,6 +2371,47 @@ fun SettingsScreen(
             }
         }
 
+        if (shows(SettingsCategory.DEVELOPER_CONNECT)) SearchableSettingsGroup(
+            search,
+            header = stringResource(R.string.developer_connect),
+            footer = stringResource(R.string.developer_connect_footer),
+        ) {
+            // The developer's own places on the web. One list, so adding a
+            // service later (TikTok is planned) is a single line here.
+            val developerLinks = listOf(
+                Triple(SfIcons.Groups, "Telegram", "@minkhant2031" to "https://t.me/minkhant2031"),
+                Triple(SfIcons.Extension, "GitHub", "khantme8-ops" to "https://github.com/khantme8-ops"),
+                Triple(
+                    SfIcons.Person,
+                    "Facebook",
+                    "Hein Min Khant" to "https://www.facebook.com/profile.php?id=61558819525323",
+                ),
+                Triple(
+                    SfIcons.Star,
+                    "Portfolio",
+                    "hein-min-khant-portfolio" to
+                        "https://github.com/khantme8-ops/hein-min-khant-portfolio",
+                ),
+            )
+            developerLinks.forEach { (icon, title, subtitleAndUrl) ->
+                val (subtitle, url) = subtitleAndUrl
+                row(title, subtitle, "developer", "connect", "social") {
+                    SettingsRow(
+                        icon = icon,
+                        title = title,
+                        subtitle = subtitle,
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         // Read after every group above has had its turn at the query, which is
         // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
@@ -2382,7 +2423,7 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
-                append("bitchord $version  ")
+                append("beatbliss $version  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
                         color = MaterialTheme.colorScheme.primary,
@@ -3423,6 +3464,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
     LANGUAGE(R.string.language),
+    DEVELOPER_CONNECT(R.string.developer_connect),
     ;
 
     val icon: ImageVector
@@ -3439,6 +3481,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
             LANGUAGE -> SfIcons.Language
+            DEVELOPER_CONNECT -> SfIcons.Groups
         }
 }
 
