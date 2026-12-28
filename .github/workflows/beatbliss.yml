@@ -1,0 +1,61 @@
+name: BeatBliss APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Build BeatBliss APK (benchmark = release-optimised, debug-signed)
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleProdBenchmark
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          for apk in app/build/outputs/apk/prod/benchmark/*.apk; do
+            name=$(basename "$apk")
+            case "$name" in
+              *arm64-v8a*) cp "$apk" dist/BeatBliss-arm64-v8a.apk ;;
+              *armeabi-v7a*) cp "$apk" dist/BeatBliss-armeabi-v7a.apk ;;
+              *x86_64*) cp "$apk" dist/BeatBliss-x86_64.apk ;;
+              *universal*) cp "$apk" dist/BeatBliss-universal.apk ;;
+              *) cp "$apk" "dist/$name" ;;
+            esac
+          done
+          ls -lh dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: beatbliss-apk
+          path: dist/*.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0-beatbliss >/dev/null 2>&1; then
+            gh release upload v1.0.0-beatbliss dist/*.apk --clobber
+          else
+            gh release create v1.0.0-beatbliss dist/*.apk \
+              --title "BeatBliss v1.0.0" \
+              --notes "BeatBliss — a fork of BitChord (GPL-3.0), rebranded with Developer Connect. Benchmark build: release-optimised (R8), debug-signed, installs alongside BitChord. Redmi 13 / most phones: BeatBliss-arm64-v8a.apk"
+          fi
