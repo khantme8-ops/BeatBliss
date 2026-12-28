@@ -22,21 +22,36 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Build BeatBliss APK (benchmark = release-optimised, debug-signed)
+      - name: Decode signing keystore
+        env:
+          BEATBLISS_KEYSTORE_BASE64: ${{ secrets.BEATBLISS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$BEATBLISS_KEYSTORE_BASE64" ]; then
+            echo "$BEATBLISS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/beatbliss-release.keystore"
+            echo "BEATBLISS_KEYSTORE=$RUNNER_TEMP/beatbliss-release.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build BeatBliss APK (benchmark = release-optimised, release-signed)
+        env:
+          BEATBLISS_KEYSTORE_PASSWORD: ${{ secrets.BEATBLISS_KEYSTORE_PASSWORD }}
+          BEATBLISS_KEY_ALIAS: ${{ secrets.BEATBLISS_KEY_ALIAS }}
+          BEATBLISS_KEY_PASSWORD: ${{ secrets.BEATBLISS_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleProdBenchmark
 
       - name: Collect APKs
         run: |
+          VERSION=$(grep -o 'bitchordVersionName"] = "[^"]*"' build.gradle.kts | cut -d'"' -f3)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           mkdir -p dist
           for apk in app/build/outputs/apk/prod/benchmark/*.apk; do
             name=$(basename "$apk")
             case "$name" in
-              *arm64-v8a*) cp "$apk" dist/BeatBliss-arm64-v8a.apk ;;
-              *armeabi-v7a*) cp "$apk" dist/BeatBliss-armeabi-v7a.apk ;;
-              *x86_64*) cp "$apk" dist/BeatBliss-x86_64.apk ;;
-              *universal*) cp "$apk" dist/BeatBliss-universal.apk ;;
+              *arm64-v8a*) cp "$apk" "dist/BeatBliss-v${VERSION}_arm64-v8a.apk" ;;
+              *armeabi-v7a*) cp "$apk" "dist/BeatBliss-v${VERSION}_armeabi-v7a.apk" ;;
+              *x86_64*) cp "$apk" "dist/BeatBliss-v${VERSION}_x86_64.apk" ;;
+              *universal*) cp "$apk" "dist/BeatBliss-v${VERSION}.apk" ;;
               *) cp "$apk" "dist/$name" ;;
             esac
           done
@@ -52,10 +67,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.0.0-beatbliss >/dev/null 2>&1; then
-            gh release upload v1.0.0-beatbliss dist/*.apk --clobber
+          TAG="v${VERSION}-beatbliss"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk --clobber
           else
-            gh release create v1.0.0-beatbliss dist/*.apk \
-              --title "BeatBliss v1.0.0" \
-              --notes "BeatBliss — a fork of BitChord (GPL-3.0), rebranded with Developer Connect. Benchmark build: release-optimised (R8), debug-signed, installs alongside BitChord. Redmi 13 / most phones: BeatBliss-arm64-v8a.apk"
+            gh release create "$TAG" dist/*.apk --title "BeatBliss v${VERSION}" --notes "BeatBliss v${VERSION}. Redmi 13 / most phones: BeatBliss-v${VERSION}_arm64-v8a.apk. Uninstall pre-v1.1.0 BeatBliss once before installing; in-app updates work from v1.1.0 on."
           fi
