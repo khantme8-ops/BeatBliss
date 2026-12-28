@@ -3,7 +3,7 @@
 <br/>
 <br/>
 
-<img src="Logo.png" alt="BitChord app icon" width="200" />
+<img src="BeatBlissLogo.svg" alt="BeatBliss app icon" width="200" />
 
 # BeatBliss
 
