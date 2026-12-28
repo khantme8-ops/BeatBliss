@@ -22,6 +22,7 @@ import io.ktor.serialization.kotlinx.json.json
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.PlaylistMove
 import com.music.bitchord.data.model.PlaylistPrivacy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -78,14 +79,46 @@ object Innertube {
     val currentRegion: String
         get() = com.music.bitchord.data.LocaleTags.ytGl(currentLocaleTag)
 
-    /** [currentRegion] for search, where null lets YouTube place us — see [LocaleTags.ytSearchGl]. */
+    /**
+     * [currentRegion] for search. Upstream sent no `gl` here so YouTube
+     * placed the listener by connection — but that is exactly what breaks
+     * where YouTube Music has not launched: placed in Myanmar, search is
+     * answered with nothing. BeatBliss always states a supported region
+     * (US unless the language picks another catalogue).
+     */
     private val searchRegion: String?
-        get() = com.music.bitchord.data.LocaleTags.ytSearchGl(currentLocaleTag)
+        get() = currentRegion
 
     private val acceptLanguageHeader: String
         get() = com.music.bitchord.data.LocaleTags.acceptLanguage(currentLocaleTag)
 
     private const val MUSIC_BASE = "https://music.youtube.com/youtubei/v1"
+
+    /**
+     * The same Innertube API on Google's API host — the host the Android
+     * clients (and this app's own player resolver) already talk to.
+     *
+     * BeatBliss: in countries where YouTube Music has not launched (e.g.
+     * Myanmar) music.youtube.com answers browse/search with nothing, so Home
+     * and Search stay empty unless a VPN is used, while plain YouTube works.
+     * The API host is not tied to the Music web front door, so requests are
+     * retried there when the Music host fails or answers with an error. The
+     * Origin/Referer stay music.youtube.com: the request identity is still
+     * the WEB_REMIX client, only the host it is delivered to changes.
+     */
+    private const val FALLBACK_BASE = "https://youtubei.googleapis.com/youtubei/v1"
+
+    /**
+     * Set once the Music host has failed and the fallback answered, so later
+     * requests go straight to the fallback instead of paying a failed round
+     * trip (and its retries) on every call. Process-lifetime only: a network
+     * change (VPN on/off) is picked up again on the next app start, and if
+     * the fallback then fails the Music host is tried again — see
+     * [postWithHostFallback].
+     */
+    @Volatile
+    private var preferFallbackHost = false
+
     private const val MUSIC_ORIGIN = "https://music.youtube.com"
     private const val YOUTUBE_ORIGIN = "https://www.youtube.com"
 
@@ -1209,6 +1242,48 @@ object Innertube {
 
     // ---- Request plumbing ---------------------------------------------------
 
+    /**
+     * Runs [request] against the Music host, falling back to
+     * [FALLBACK_BASE] when that host throws or answers with an `error`
+     * object — the shape a region-blocked music.youtube.com takes. Whichever
+     * host answered last is tried first next time, so a blocked network pays
+     * the double round trip once per process, not once per request, and a
+     * VPN coming or going is still picked up when the preferred host fails.
+     */
+    private suspend fun postWithHostFallback(
+        endpoint: String,
+        request: suspend (base: String) -> JsonObject,
+    ): JsonObject {
+        val bases = if (preferFallbackHost) {
+            listOf(FALLBACK_BASE, MUSIC_BASE)
+        } else {
+            listOf(MUSIC_BASE, FALLBACK_BASE)
+        }
+        var lastError: Exception? = null
+        var errorResponse: JsonObject? = null
+        for (base in bases) {
+            try {
+                val response = request(base)
+                if (response["error"] == null) {
+                    preferFallbackHost = base == FALLBACK_BASE
+                    return response
+                }
+                Log.w(TAG, "$endpoint via $base answered with an error; trying other host")
+                errorResponse = response
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "$endpoint via $base failed: ${e.message}; trying other host")
+                lastError = e
+            }
+        }
+        // Both hosts refused: surface the server's own answer if there was
+        // one (callers already know how to read an `error` object), else the
+        // transport failure.
+        errorResponse?.let { return it }
+        throw lastError ?: IOException("Innertube $endpoint failed on both hosts")
+    }
+
     private suspend fun postMusic(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
@@ -1226,8 +1301,9 @@ object Innertube {
         if (cookie != null) ensureSessionScope()
         val session = scope
         val clientVersion = webRemixVersion
-        val response = withRetry {
-            client.post("$MUSIC_BASE/$endpoint") {
+        val response = postWithHostFallback(endpoint) { base ->
+            withRetry {
+                client.post("$base/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
                 parameter("hl", hl)
@@ -1275,7 +1351,8 @@ object Innertube {
                         bodyExtras()
                     },
                 )
-            }.body<JsonObject>()
+                }.body<JsonObject>()
+            }
         }
 
         if (visitorData == null) {
@@ -1302,8 +1379,9 @@ object Innertube {
         clientVersion: String = webRemixVersion,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
-        return withRetry {
-            client.post("$MUSIC_BASE/$endpoint") {
+        return postWithHostFallback(endpoint) { base ->
+            withRetry {
+                client.post("$base/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
                 header("X-Origin", MUSIC_ORIGIN)
@@ -1334,7 +1412,8 @@ object Innertube {
                         bodyExtras()
                     },
                 )
-            }.body<JsonObject>()
+                }.body<JsonObject>()
+            }
         }
     }
 
