@@ -161,13 +161,20 @@ android {
         // fails the release build outright at validateSigningRelease — which is
         // exactly the failure the unsigned fallback above exists to avoid, so
         // the keystore has to be looked for rather than assumed.
-        val store = signing.getProperty("storeFile")?.let { rootProject.file(it) }
+        // BeatBliss CI supplies the stable release keystore via env vars
+        // (GitHub Actions secrets); local builds may use keystore.properties.
+        val envStore = System.getenv("BEATBLISS_KEYSTORE")?.let { file(it) }
+        val store = envStore?.takeIf { it.exists() }
+            ?: signing.getProperty("storeFile")?.let { rootProject.file(it) }
         if (store != null && store.exists()) {
             create("release") {
                 storeFile = store
-                storePassword = signing.getProperty("storePassword")
-                keyAlias = signing.getProperty("keyAlias")
-                keyPassword = signing.getProperty("keyPassword")
+                storePassword = System.getenv("BEATBLISS_KEYSTORE_PASSWORD")
+                    ?: signing.getProperty("storePassword")
+                keyAlias = System.getenv("BEATBLISS_KEY_ALIAS")
+                    ?: signing.getProperty("keyAlias")
+                keyPassword = System.getenv("BEATBLISS_KEY_PASSWORD")
+                    ?: signing.getProperty("keyPassword")
             }
         }
     }
@@ -213,7 +220,11 @@ android {
          */
         create("benchmark") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            // BeatBliss ships the benchmark build type: sign it with the stable
+            // release key when available so in-app updates install over the
+            // previous build (CI debug keys are ephemeral per runner).
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             applicationIdSuffix = ".benchmark"
             matchingFallbacks += listOf("release")
         }
