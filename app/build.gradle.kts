@@ -87,7 +87,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.music.bitchord"
+        applicationId = "com.khantme8ops.beatbliss"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
@@ -176,6 +176,9 @@ android {
                     ?: signing.getProperty("keyAlias")
                 keyPassword = System.getenv("BEATBLISS_KEY_PASSWORD")
                     ?: signing.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -226,7 +229,6 @@ android {
             // previous build (CI debug keys are ephemeral per runner).
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
-            applicationIdSuffix = ".benchmark"
             matchingFallbacks += listOf("release")
         }
     }
