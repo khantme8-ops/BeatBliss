@@ -441,11 +441,6 @@ fun SettingsScreen(
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
 
-    val version = remember(context) {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.0"
-    }
 
     // Made fresh on every pass rather than remembered: it tallies the rows
     // that answered to the query, and that tally has to start from zero each
@@ -2352,42 +2347,10 @@ fun SettingsScreen(
             MessageState(stringResource(R.string.settings_search_empty, searchQuery))
         }
 
-        // The version line is the page's colophon, not a setting: it belongs to
-        // the whole list, so it goes when the list is narrowed to a few rows.
+        // The languages card is the page's colophon, not a setting: it
+        // belongs to the whole list, so it goes when the list is narrowed.
         if (section == null && searchQuery.isBlank()) {
-        Text(
-            text = buildAnnotatedString {
-                append("beatbliss $version  ")
-                val linkStyles = TextLinkStyles(
-                    style = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                )
-                withLink(LinkAnnotation.Url("https://github.com/khantme8-ops/BeatBliss", linkStyles)) {
-                    append("GitHub")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://github.com/khantme8-ops", linkStyles)) {
-                    append("Developer")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://github.com/TeamBitChord/BitChord", linkStyles)) {
-                    append("Based on BitChord")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://t.me/minkhant2031", linkStyles)) {
-                    append("Telegram")
-                }
-                append("\n~YouTube Music & Listen Together Backend")
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 8.dp),
-        )
+            LanguagesCard()
         }
     }
 
@@ -2935,6 +2898,82 @@ private class SettingsGroupScope(
         // The header counts for every row beneath it: searching "playback"
         // should turn up the playback group entire, not nothing at all.
         if (search.matches(header, *keywords)) entries += Entry(divided, content)
+    }
+}
+
+/**
+ * The programming languages BeatBliss is built with, GitHub-style: a
+ * proportional bar over a legend of coloured dots.
+ *
+ * Shares are by source bytes across the repository's tracked Kotlin
+ * (.kt/.kts), C++ (.cpp/.cc/.hpp/.h), Go, Java and C files — the app, its
+ * native audio code and the Listen Together backend; XML resources,
+ * scripts and generated files are excluded. Recompute before editing:
+ * Kotlin 96.77, C++ 1.53, Go 1.20, Java 0.35, C 0.14 (percent).
+ * Colours are GitHub's language colours.
+ */
+@Composable
+private fun LanguagesCard() {
+    val languages = listOf(
+        Triple("Kotlin", 96.8f, Color(0xFFA97BFF)),
+        Triple("C++", 1.5f, Color(0xFFF34B7D)),
+        Triple("Go", 1.2f, Color(0xFF00ADD8)),
+        Triple("Java", 0.3f, Color(0xFFB07219)),
+        Triple("C", 0.1f, Color(0xFF555555)),
+    )
+    SettingsGroup(
+        header = stringResource(R.string.built_with_languages),
+        footer = stringResource(R.string.built_with_languages_footer),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+            ) {
+                languages.forEach { (_, share, color) ->
+                    Box(
+                        modifier = Modifier
+                            .weight(share)
+                            .fillMaxSize()
+                            .background(color),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            languages.chunked(2).forEach { pair ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    pair.forEach { (name, share, color) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(color),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "%.1f%%".format(Locale.ROOT, share),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
     }
 }
 

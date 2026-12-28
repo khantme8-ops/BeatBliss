@@ -228,6 +228,8 @@
     <string name="language">ဘာသာစကား</string>
     <string name="developer_connect">Developer Connect</string>
     <string name="developer_connect_footer">BeatBliss ဖန်တီးသူကို လိုက်ကြည့်ပါ။ လင့်ခ်များသည် ဘရောက်ဆာ သို့မဟုတ် သက်ဆိုင်ရာ ဝန်ဆောင်မှု၏ အက်ပ်တွင် ပွင့်မည်။</string>
+    <string name="built_with_languages">တည်ဆောက်ထားသော ဘာသာစကားများ</string>
+    <string name="built_with_languages_footer">Go က Listen Together backend ကို မောင်းနှင်ပေးသည်။</string>
     <string name="app_language">အက်ပ် ဘာသာစကား</string>
     <string name="app_language_description">BeatBliss တွင် သုံးမည့် ဘာသာစကား ရွေးပါ။</string>
     <!-- Hidden tester-code field: tap the App language title 10 times. Not translated: testers only. -->

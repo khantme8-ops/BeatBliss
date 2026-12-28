@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 import java.security.MessageDigest
 import java.io.FileInputStream
@@ -624,7 +625,7 @@ val fetchBeatBlissFonts = tasks.register("fetchBeatBlissFonts") {
             val target = fontDir.resolve(name)
             if (!target.exists() || target.length() == 0L) {
                 logger.lifecycle("Downloading font $name")
-                java.net.URI(url).toURL().openStream().use { input ->
+                URI(url).toURL().openStream().use { input ->
                     target.outputStream().use { input.copyTo(it) }
                 }
             }

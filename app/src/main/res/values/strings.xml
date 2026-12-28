@@ -228,6 +228,8 @@
     <string name="language">Language</string>
     <string name="developer_connect">Developer Connect</string>
     <string name="developer_connect_footer">Follow the developer of BeatBliss. Links open in your browser or the service\'s own app.</string>
+    <string name="built_with_languages">Built with</string>
+    <string name="built_with_languages_footer">Go powers the Listen Together backend.</string>
     <string name="app_language">App language</string>
     <string name="app_language_description">Choose the language used by BeatBliss.</string>
     <!-- Hidden tester-code field: tap the App language title 10 times. Not translated: testers only. -->
