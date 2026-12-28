@@ -5,7 +5,8 @@
  * EchoMusicApp/Echo-Music's GlassEffectConfig/Modifier.liquidGlass
  * (GPL-3.0), cut down from Echo's full per-component/vibrancy-slider config
  * to the single on/off switch BitChord exposes in Settings. It is used by the
- * floating nav bar and, while enabled, the app-wide floating top controls.
+ * floating nav bar and, while enabled, the app-wide floating top controls and
+ * the ⋮/⋯ menu panel.
  */
 package com.music.bitchord.ui.components
 
@@ -210,12 +211,23 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
  *
  * [shape] is restricted to [CornerBasedShape] because the backdrop's lens effect
  * throws for any other shape type.
+ *
+ * [backdrop] is sampled in place of [LocalAppBackdrop] where the surface floats
+ * over something the app backdrop does not record — a menu over the player, say,
+ * whose own still of the player is what belongs under its glass. Null keeps the
+ * app backdrop, as the nav bar and the floating top controls have it.
+ *
+ * [castsShadow] is false where the caller casts its own shadow apart from the
+ * surface, as the menu panel does: the glass's own would be cut off at the
+ * surface's edges and only darken the glass inside them.
  */
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
+    backdrop: Backdrop? = null,
+    castsShadow: Boolean = true,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -224,7 +236,7 @@ fun Modifier.liquidGlass(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val backdrop = LocalAppBackdrop.current
+    val sampledBackdrop = backdrop ?: LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
     val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
@@ -238,9 +250,10 @@ fun Modifier.liquidGlass(
         Color(0xFF121212)
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val shadow: (() -> Shadow?)? = if (castsShadow) ({ Shadow.Default }) else null
 
     return drawBackdrop(
-        backdrop = backdrop,
+        backdrop = sampledBackdrop,
         shape = { shape },
         effects = {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
@@ -255,7 +268,7 @@ fun Modifier.liquidGlass(
             }
         },
         highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
+        shadow = shadow,
         onDrawSurface = {
             drawRect(color = surfaceTintColor, size = size)
         },

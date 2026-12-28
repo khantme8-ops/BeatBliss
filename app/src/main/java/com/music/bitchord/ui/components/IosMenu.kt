@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -139,8 +140,12 @@ fun iosMenuColors(): IosMenuColors {
     }
 }
 
-/** The panel's silhouette: a large, continuously curved corner. */
-val IosMenuShape: Shape = RoundedCornerShape(30.dp).continuous()
+/**
+ * The panel's silhouette: a large, continuously curved corner. A
+ * [CornerBasedShape], as [continuous] already returns, so the panel can be
+ * drawn as liquid glass — its lens takes no other shape type.
+ */
+val IosMenuShape: CornerBasedShape = RoundedCornerShape(30.dp).continuous()
 
 /** [IosMenuShape]'s plain rounded-rect twin, for a shadow drawn while it scales. */
 private val IosMenuShadowShape: Shape = RoundedCornerShape(30.dp)
@@ -158,8 +163,16 @@ val IosMenuWidth = 256.dp
  * [backdrop] — the player recorded live, blurred with the page's hue drawn up —
  * or else [hazeState], the page's own haze, which every page is a source of.
  *
+ * With Liquid Glass on, that same [backdrop] is drawn as the nav bar's clear
+ * glass instead of the denser frost — the thinner tint, the shorter blur, the
+ * lens and the rim highlight. Sampled from the menu's own still rather than
+ * the app backdrop, so a menu over the player refracts the player and not the
+ * page behind it. No [backdrop], no glass: the frost, or the opaque slab,
+ * stands as it did.
+ *
  * "Reduce dynamic blur" turns the frost off and the slab opaque: an unblurred
- * page seen through it is exactly what the frost was there to prevent.
+ * page seen through it is exactly what the frost was there to prevent. The
+ * glass goes with it, for the same reason.
  */
 @Composable
 fun Modifier.iosMenuPanel(
@@ -176,6 +189,8 @@ fun Modifier.iosMenuPanel(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val blurs = translucent && !reduceDynamicBlur
+    val liquidGlass = blurs && backdrop != null &&
+        LocalLiquidGlassEnabled.current && isGlassSupported()
     val backdropFrost = blurs && backdrop != null && isGlassSupported()
     val hazeFrost = blurs && !backdropFrost && hazeState != null
     val fill = fillOverride ?: if (backdropFrost || hazeFrost) {
@@ -186,7 +201,16 @@ fun Modifier.iosMenuPanel(
         colors.fill
     }
     val shadowed = if (castsShadow) iosMenuShadow() else this
-    val surface = if (hazeFrost) {
+    val surface = if (liquidGlass) {
+        // The nav bar's material, over the menu's own still — see above. Its
+        // shadow is left off: the panel's is cast apart from it, or clipped
+        // inside it, either way already accounted for.
+        shadowed.clip(IosMenuShape).liquidGlass(
+            shape = IosMenuShape,
+            backdrop = backdrop,
+            castsShadow = false,
+        )
+    } else if (hazeFrost) {
         val style = remember(colors, fill) { menuFrost(colors.fill, alpha = fill.alpha) }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
