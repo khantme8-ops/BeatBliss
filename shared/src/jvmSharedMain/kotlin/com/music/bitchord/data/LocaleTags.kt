@@ -46,51 +46,28 @@ object LocaleTags {
     /** Full tag for the current device/app locale, script-preserving. */
     fun systemTag(): String = normalizeAppTag(Locale.getDefault().toLanguageTag())
 
-    /** What YouTube Music wants as `hl` / Innertube context hl. */
-    fun ytHl(appTag: String): String {
-        val norm = normalizeAppTag(appTag)
-        return when (norm) {
-            ZH_HANT -> ZH_TW_WIRE
-            ZH_HANS -> ZH_CN_WIRE
-            else -> norm.substringBefore('-')
-        }
-    }
-
-    /** Geo for Innertube context gl + InnerTubeX locale. */
-    fun ytGl(appTag: String): String {
-        return when (normalizeAppTag(appTag)) {
-            ZH_HANT -> "TW"
-            ZH_HANS -> "SG"
-            else -> "US"
-        }
-    }
-
     /**
-     * The `gl` a search is ranked for, or null to send none.
+     * Innertube `hl`, always English regardless of the UI language.
      *
-     * Not [ytGl]: that is a guess from the language alone, so every listener
-     * not reading Chinese was ranked as if in the US — "sahiba" and "ishq" put
-     * a different song first than music.youtube.com did for the same person.
-     * With no `gl` YouTube takes the region from the connection, which is
-     * where the browser's own `GL` comes from. The Chinese tags keep theirs:
-     * there the script is what picks the catalogue.
+     * BeatBliss targets listeners in countries YouTube Music has not launched
+     * in (Myanmar first). Sending the UI language there — `hl=my` — is an
+     * unsupported Music locale and can be answered with HTTP 400 / an empty
+     * Home and Search even when `gl` names a served country; other clients
+     * (Metrolist) hit exactly this and fixed it by not sending an unsupported
+     * `hl`. The UI itself stays in the listener's language; only the wire
+     * locale is pinned. Trade-off: YouTube-side titles/labels come back in
+     * English.
      */
-    fun ytSearchGl(appTag: String): String? = when (normalizeAppTag(appTag)) {
-        ZH_HANT, ZH_HANS -> ytGl(appTag)
-        else -> null
-    }
+    fun ytHl(appTag: String): String = "en"
 
-    fun acceptLanguage(appTag: String): String {
-        return when (normalizeAppTag(appTag)) {
-            ZH_HANT -> "zh-TW,zh-Hant;q=0.9,zh;q=0.8,en-US;q=0.7,en;q=0.6"
-            ZH_HANS -> "zh-CN,zh-Hans;q=0.9,zh;q=0.8,en-US;q=0.7,en;q=0.6"
-            "en" -> "en-US,en;q=0.9"
-            else -> {
-                val base = normalizeAppTag(appTag).substringBefore('-')
-                "$base,en-US;q=0.8,en;q=0.7"
-            }
-        }
-    }
+    /** Geo for Innertube context gl + InnerTubeX locale: always a served country. */
+    fun ytGl(appTag: String): String = "US"
+
+    /** Search is ranked for the same served region; never the connection's. */
+    fun ytSearchGl(appTag: String): String? = "US"
+
+    /** Matches the pinned wire locale so no header contradicts `hl=en&gl=US`. */
+    fun acceptLanguage(appTag: String): String = "en-US,en;q=0.9"
 
     /**
      * What the lyrics endpoint wants as `tl`. Google understands zh-TW /

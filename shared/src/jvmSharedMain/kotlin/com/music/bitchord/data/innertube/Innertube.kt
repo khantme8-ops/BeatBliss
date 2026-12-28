@@ -159,7 +159,13 @@ object Innertube {
 
     /** Session cookie captured by the login WebView; null = browse as guest. */
     var cookie: String? = null
-        set(value) {
+        set(rawValue) {
+            // The WebView jar can carry a PREF cookie stamped with the
+            // device locale (hl=my / gl=MM). Sent as-is it contradicts the
+            // pinned hl=en&gl=US wire locale and can re-trigger the empty
+            // region-blocked answers, so rewrite just those two PREF fields
+            // and keep every other cookie byte-for-byte (SAPISID included).
+            val value = rawValue?.let { pinPrefLocale(it) }
             if (field != value) {
                 // Both belong to the session that just left. A scope kept across
                 // a sign-in would credit the new account's plays to the old one,
@@ -234,7 +240,12 @@ object Innertube {
      */
     private suspend fun fetchVisitorData(): String? {
         val body = client.get("https://www.youtube.com/sw.js_data") {
+            // Mint the visitor id under the same pinned locale as every
+            // other request, not the connection's country.
+            parameter("hl", currentLanguage)
+            parameter("gl", currentRegion)
             header("User-Agent", WEB_USER_AGENT)
+            header("Accept-Language", acceptLanguageHeader)
         }.bodyAsText()
         val payload = Json.parseToJsonElement(body.substringAfter("\n", body.drop(5)))
         return findVisitorData(payload)
@@ -1500,6 +1511,41 @@ object Innertube {
 
     private val SAPISID_NAMES =
         listOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
+
+    /**
+     * Rewrite `hl`/`gl` inside the PREF cookie to the pinned wire locale,
+     * preserving every other PREF field and every other cookie. Adds a
+     * minimal PREF when the jar has none. PREF fields are `&`-joined
+     * `key=value` pairs, sometimes percent-encoded as a whole.
+     */
+    private fun pinPrefLocale(cookieHeader: String): String {
+        val entries = cookieHeader.split(';').map { it.trim() }.filter { it.isNotEmpty() }
+        var sawPref = false
+        val rewritten = entries.map { entry ->
+            val name = entry.substringBefore('=').trim()
+            if (name != "PREF") return@map entry
+            sawPref = true
+            val raw = entry.substringAfter('=', "")
+            val encoded = "%26" in raw || "%3D" in raw.uppercase(Locale.ROOT)
+            val decoded = if (encoded) {
+                runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+            } else {
+                raw
+            }
+            val fields = decoded.split('&').filter { it.isNotEmpty() }
+                .filterNot { it.substringBefore('=') in setOf("hl", "gl") } +
+                listOf("hl=en", "gl=US")
+            val joined = fields.joinToString("&")
+            val value = if (encoded) {
+                java.net.URLEncoder.encode(joined, "UTF-8").replace("+", "%20")
+            } else {
+                joined
+            }
+            "PREF=$value"
+        }
+        return (if (sawPref) rewritten else rewritten + "PREF=hl=en&gl=US")
+            .joinToString("; ")
+    }
 
     private fun sapisidHash(sapisid: String, origin: String = MUSIC_ORIGIN): String {
         val timestamp = System.currentTimeMillis() / 1000
