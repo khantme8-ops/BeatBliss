@@ -22,14 +22,16 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Decode signing keystore
+      - name: Decrypt and verify signing keystore
         env:
-          BEATBLISS_KEYSTORE_BASE64: ${{ secrets.BEATBLISS_KEYSTORE_BASE64 }}
+          BEATBLISS_KEYSTORE_PASSWORD: ${{ secrets.BEATBLISS_KEYSTORE_PASSWORD }}
+          BEATBLISS_KEY_ALIAS: ${{ secrets.BEATBLISS_KEY_ALIAS }}
         run: |
-          if [ -n "$BEATBLISS_KEYSTORE_BASE64" ]; then
-            echo "$BEATBLISS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/beatbliss-release.keystore"
-            echo "BEATBLISS_KEYSTORE=$RUNNER_TEMP/beatbliss-release.keystore" >> "$GITHUB_ENV"
-          fi
+          set -euo pipefail
+          base64 -d ci/beatbliss-keystore.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BEATBLISS_KEYSTORE_PASSWORD -out "$RUNNER_TEMP/beatbliss-release.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/beatbliss-release.keystore" -storepass "$BEATBLISS_KEYSTORE_PASSWORD" -alias "$BEATBLISS_KEY_ALIAS" > /dev/null
+          echo "Signing keystore verified"
+          echo "BEATBLISS_KEYSTORE=$RUNNER_TEMP/beatbliss-release.keystore" >> "$GITHUB_ENV"
 
       - name: Build BeatBliss APK (benchmark = release-optimised, release-signed)
         env:
