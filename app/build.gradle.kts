@@ -176,9 +176,9 @@ android {
                     ?: signing.getProperty("keyAlias")
                 keyPassword = System.getenv("BEATBLISS_KEY_PASSWORD")
                     ?: signing.getProperty("keyPassword")
-                enableV1Signing = true
+                enableV1Signing = false
                 enableV2Signing = true
-                enableV3Signing = true
+                enableV3Signing = false
             }
         }
     }
