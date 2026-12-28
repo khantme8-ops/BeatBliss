@@ -129,6 +129,15 @@ object Innertube {
      * [webRemixVersion] reports.
      */
     private const val WEB_REMIX_VERSION = "1.20250101.01.00"
+
+    /**
+     * The public Innertube key the Music web client itself sends. The Music
+     * host tolerates its absence, but youtubei.googleapis.com (the fallback
+     * host for region-blocked networks) expects a keyed request like every
+     * other Innertube client makes — without it the fallback could be
+     * refused even where the Music host is the only blocked part.
+     */
+    private const val WEB_REMIX_API_KEY = "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30"
     private const val WEB_REMIX_CLIENT_ID = "67"
 
     /**
@@ -1264,12 +1273,17 @@ object Innertube {
         for (base in bases) {
             try {
                 val response = request(base)
-                if (response["error"] == null) {
+                if (response["error"] == null && !isEmptyContentResponse(endpoint, response)) {
                     preferFallbackHost = base == FALLBACK_BASE
                     return response
                 }
-                Log.w(TAG, "$endpoint via $base answered with an error; trying other host")
-                errorResponse = response
+                // A region-blocked host does not always error: it can answer
+                // HTTP 200 with no contents at all (Home/Search simply stay
+                // empty). That must fall through to the other host too, and
+                // must not reset the host preference back to the blocked one.
+                Log.w(TAG, "$endpoint via $base answered empty/error; trying other host")
+                if (response["error"] != null) errorResponse = response
+                else if (errorResponse == null) errorResponse = response
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1282,6 +1296,23 @@ object Innertube {
         // transport failure.
         errorResponse?.let { return it }
         throw lastError ?: IOException("Innertube $endpoint failed on both hosts")
+    }
+
+    /**
+     * True when a browse/search answer carries no content whatsoever — the
+     * empty-200 shape of a region block. Only content endpoints are judged
+     * this way; writes and account calls legitimately answer near-empty.
+     */
+    private fun isEmptyContentResponse(endpoint: String, response: JsonObject): Boolean {
+        if (!endpoint.startsWith("browse") && !endpoint.startsWith("search") &&
+            !endpoint.startsWith("next")
+        ) {
+            return false
+        }
+        return response["contents"] == null &&
+            response["continuationContents"] == null &&
+            response["onResponseReceivedEndpoints"] == null &&
+            response["onResponseReceivedActions"] == null
     }
 
     private suspend fun postMusic(
@@ -1305,8 +1336,10 @@ object Innertube {
             withRetry {
                 client.post("$base/$endpoint") {
                 contentType(ContentType.Application.Json)
+                parameter("key", WEB_REMIX_API_KEY)
                 parameter("prettyPrint", "false")
                 parameter("hl", hl)
+                header("User-Agent", WEB_USER_AGENT)
                 header("Accept-Language", language ?: acceptLanguageHeader)
                 query.forEach { (key, value) -> parameter(key, value) }
                 header("X-Origin", MUSIC_ORIGIN)
@@ -1379,11 +1412,13 @@ object Innertube {
         clientVersion: String = webRemixVersion,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
-        return postWithHostFallback(endpoint) { base ->
+        val response = postWithHostFallback(endpoint) { base ->
             withRetry {
                 client.post("$base/$endpoint") {
                 contentType(ContentType.Application.Json)
+                parameter("key", WEB_REMIX_API_KEY)
                 parameter("prettyPrint", "false")
+                header("User-Agent", WEB_USER_AGENT)
                 header("X-Origin", MUSIC_ORIGIN)
                 header("Origin", MUSIC_ORIGIN)
                 header("Referer", "$MUSIC_ORIGIN/")
@@ -1415,6 +1450,13 @@ object Innertube {
                 }.body<JsonObject>()
             }
         }
+        // Search is refused (bot check) without a visitor id, so keep the
+        // one this answer minted just like the authenticated path does.
+        if (visitorData == null) {
+            visitorData = response["responseContext"]?.jsonObject
+                ?.get("visitorData")?.jsonPrimitive?.content
+        }
+        return response
     }
 
     /** First string value under [key] anywhere in [element], depth-first. */
