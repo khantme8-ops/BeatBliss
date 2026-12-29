@@ -38,9 +38,15 @@ object AppleMusicCanvas {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    /** Motion artwork is per storefront; use the device's if it looks sane. */
+    /**
+     * Motion artwork is per storefront. Never the phone's country: in an
+     * unserved region (MM) that storefront answers empty, so use the same
+     * pinned region as Innertube.
+     */
     val storefront: String by lazy {
-        Locale.getDefault().country.takeIf { it.length == 2 }?.lowercase(Locale.ROOT) ?: "us"
+        com.music.bitchord.data.LocaleTags
+            .ytGl(com.music.bitchord.data.LocaleTags.systemTag())
+            .lowercase(Locale.ROOT)
     }
 
     fun search(title: String, artist: String, album: String?): CanvasArtwork? {

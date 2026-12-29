@@ -30,9 +30,15 @@ object TidalCanvas {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    /** Tidal's catalogue is regional, and so is which albums have a cover. */
+    /**
+     * Tidal's catalogue is regional, and so is which albums have a cover.
+     * Never the phone's country (MM is unserved); same pinned region as
+     * Innertube.
+     */
     private val countryCode: String by lazy {
-        Locale.getDefault().country.takeIf { it.length == 2 }?.uppercase(Locale.ROOT) ?: "US"
+        com.music.bitchord.data.LocaleTags
+            .ytGl(com.music.bitchord.data.LocaleTags.systemTag())
+            .uppercase(Locale.ROOT)
     }
 
     fun search(title: String, artist: String, album: String?): CanvasArtwork? {

@@ -92,6 +92,16 @@ object Innertube {
     private val acceptLanguageHeader: String
         get() = com.music.bitchord.data.LocaleTags.acceptLanguage(currentLocaleTag)
 
+    @Volatile
+    private var loggedWireLocale = false
+
+    /** Once per process, so a logcat capture proves what hl/gl went out. */
+    private fun logWireLocale() {
+        if (loggedWireLocale) return
+        loggedWireLocale = true
+        Log.d("BeatBliss", "hl=$currentLanguage gl=$currentRegion")
+    }
+
     private const val MUSIC_BASE = "https://music.youtube.com/youtubei/v1"
 
     /**
@@ -1336,6 +1346,7 @@ object Innertube {
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         val hl = language ?: currentLanguage
+        logWireLocale()
         // This is the common authenticated request path: Home, Library,
         // likes, playlists, account menus and all their continuations pass
         // through it. Waiting here makes restoration process-wide rather than
@@ -1423,6 +1434,7 @@ object Innertube {
         clientVersion: String = webRemixVersion,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
+        logWireLocale()
         val response = postWithHostFallback(endpoint) { base ->
             withRetry {
                 client.post("$base/$endpoint") {

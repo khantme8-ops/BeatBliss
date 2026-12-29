@@ -706,7 +706,8 @@ object TopPicks {
     fun moodStation(mood: TopPickMood, hints: List<String> = regionHints()): TopPick =
         TopPick(kind = TopPickKind.MOOD, mood = mood, hints = hints)
 
-    fun regionHints(): List<String> = when (Locale.getDefault().country) {
+    // Never the phone's country: hints follow the pinned Innertube region.
+    fun regionHints(): List<String> = when (LocaleTags.ytGl(LocaleTags.systemTag())) {
         "IN" -> listOf("bollywood", "indian", "hindi", "punjabi", "desi")
         "PK" -> listOf("pakistani", "urdu", "punjabi")
         "KR" -> listOf("k-pop", "korean")
