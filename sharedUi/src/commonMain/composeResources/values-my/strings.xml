@@ -164,7 +164,11 @@
     <string name="personal_phone">%1$s ရဲ့ ဖုန်း</string>
     <string name="this_phone">ဒီဖုန်း</string>
     <string name="albums">အယ်လ်ဘမ်များ</string>
-    <string name="artists">အနုပညာရှင်များ</string>
+    <string name="artists">အဆိုတော်များ</string>
+    <string name="home_filter_all">အားလုံး</string>
+    <string name="home_filter_songs">သီချင်း</string>
+    <string name="home_radio_for_you">မင်းအတွက် Radio</string>
+    <string name="home_artists_you_like">ကြိုက်တဲ့ အဆိုတော်များ</string>
     <string name="card_plays_format">%1$s ကြိမ် ဖွင့်ထားသည်</string>
     <string name="card_songs_format">သီချင်း %1$s ပုဒ်</string>
     <string name="card_views_format">%1$s ကြိမ် ကြည့်ထားသည်</string>

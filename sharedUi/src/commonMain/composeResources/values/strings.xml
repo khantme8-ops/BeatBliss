@@ -165,6 +165,10 @@
     <string name="this_phone">This phone</string>
     <string name="albums">Albums</string>
     <string name="artists">Artists</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_songs">Songs</string>
+    <string name="home_radio_for_you">Radio for you</string>
+    <string name="home_artists_you_like">Artists you like</string>
     <string name="card_plays_format">%1$s plays</string>
     <string name="card_songs_format">%1$s songs</string>
     <string name="card_views_format">%1$s views</string>

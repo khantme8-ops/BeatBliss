@@ -210,6 +210,9 @@ fun HomeScreen(
      * Null for no cap, whatever the date.
      */
     onSantaCapTap: (() -> Unit)? = null,
+    /** The account photo for the chip row's leading avatar, or null for the initial. */
+    avatarUrl: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
 ) {
     // Read once: the season does not turn over while Home is on screen.
     val holiday = remember { isHolidaySeason() }
@@ -224,6 +227,10 @@ fun HomeScreen(
     // YouTube's Listen again drawn as Speed dial, a grid at the head of Home
     // (see [SpeedDialShelf]); off leaves the shelf as the feed's other rows are.
     val speedDialOn by SpeedDialSetting.enabled.collectAsState()
+    // BeatBliss Home filter (All / Songs / Albums / Artists), applied to the
+    // shelves already on the page; All is the feed exactly as it arrived.
+    var homeFilterOrdinal by rememberSaveable { mutableIntStateOf(HomeFilter.ALL.ordinal) }
+    val homeFilter = HomeFilter.entries[homeFilterOrdinal]
     val chipFeed = selectedChip != null
     // Find Your Mood's order: shuffled anew on each launch and each pull to
     // refresh, held still while the page is scrolled or left and come back to.
@@ -231,6 +238,9 @@ fun HomeScreen(
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
+    val visibleShelves = remember(state, homeFilter) {
+        (state as? UiState.Success)?.data?.filteredFor(homeFilter) ?: emptyList()
+    }
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
@@ -274,10 +284,17 @@ fun HomeScreen(
                     )
                 }
             }
-            if (onChipSelect != null && chips.isNotEmpty()) {
-                item(key = "home-chips") {
-                    HomeChipRow(chips, selectedChip, onChipSelect)
-                }
+            item(key = "home-chips") {
+                HomeChipRow(
+                    chips = if (onChipSelect != null) chips else emptyList(),
+                    selected = selectedChip,
+                    onSelect = onChipSelect ?: {},
+                    avatarUrl = avatarUrl,
+                    listenerName = listenerName,
+                    onAvatarClick = onAvatarClick,
+                    filter = homeFilter,
+                    onFilterSelect = { homeFilterOrdinal = it.ordinal },
+                )
             }
             // Speed dial leads Home once the feed lands (see
             // [withSpeedDialLeading]), so its grid holds that place meanwhile.
@@ -287,7 +304,7 @@ fun HomeScreen(
             // Top Picks can paint before the feed lands. Once it has, every
             // row — Top Picks, moods and shelves alike — is drawn in the
             // listener's own order by [homeRows].
-            if (state !is UiState.Success && onTopPickClick != null && !chipFeed &&
+            if (state !is UiState.Success && onTopPickClick != null && !chipFeed && homeFilter == HomeFilter.ALL &&
                 homeLayout.isVisible(HomeLayout.TOP_PICKS)
             ) {
                 when {
@@ -322,23 +339,27 @@ fun HomeScreen(
                     // A chip's feed is YouTube's category page: the page's own
                     // rows step aside, and the listener's Home order is not
                     // imposed on shelves it was never arranged for.
+                    if (homeFilter != HomeFilter.ALL && visibleShelves.isEmpty()) {
+                        item { MessageState(stringResource(Res.string.home_chip_empty)) }
+                    }
                     homeRows(
-                        shelves = state.data,
+                        shelves = visibleShelves,
                         layout = if (chipFeed) HomeLayout.Default else homeLayout,
                         topPicks = topPicks,
                         topPicksLoading = topPicksLoading,
                         listenerName = listenerName,
-                        onTopPickClick = onTopPickClick.takeUnless { chipFeed },
+                        onTopPickClick = onTopPickClick.takeUnless { chipFeed || homeFilter != HomeFilter.ALL },
                         onTopPickLongPress = onTopPickLongPress,
-                        onMoodClick = onMoodClick.takeUnless { chipFeed },
+                        onMoodClick = onMoodClick.takeUnless { chipFeed || homeFilter != HomeFilter.ALL },
                         onMoodsShowAll = onMoodsShowAll,
                         moodSeed = moodSeed,
                         onItemClick = onItemClick,
                         onItemLongPress = onItemLongPress,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
-                        // A chip's feed is YouTube's page, not the listener's Home.
-                        speedDialGrid = speedDialOn && !chipFeed,
+                        // The quick grid leads the listener's own Home (All
+                        // filter); a chip's feed is YouTube's page, not Home.
+                        speedDialGrid = !chipFeed && homeFilter == HomeFilter.ALL,
                     )
                     if (loadingMore) feedMoreSkeleton()
                 }
@@ -373,30 +394,104 @@ fun HomeScreen(
 }
 
 /**
- * Home's chips: separate pills, matching Library's filter chips, in a
- * faint fill that scroll sideways, the selected one solid. There is no "All":
- * tapping the selected chip again clears it, back to the whole feed.
+ * Home's chips: the account avatar, BeatBliss's All / Songs / Albums /
+ * Artists filter (the selected one solid white in dark mode, as the pills
+ * below), then YouTube's category chips scrolling sideways. Tapping a
+ * selected category chip again clears it, back to the whole feed.
  */
+private enum class HomeFilter { ALL, SONGS, ALBUMS, ARTISTS }
+
+/** These shelves narrowed to [filter]'s kind of item; All keeps them as sent. */
+private fun List<HomeShelf>.filteredFor(filter: HomeFilter): List<HomeShelf> {
+    if (filter == HomeFilter.ALL) return this
+    return mapNotNull { shelf ->
+        val items = shelf.items.filter { item ->
+            when (filter) {
+                HomeFilter.ALL -> true
+                HomeFilter.SONGS -> item.videoId != null
+                HomeFilter.ALBUMS -> item.browseId?.startsWith("MPRE") == true ||
+                    item.subtitle.contains("Album", ignoreCase = true) ||
+                    item.subtitle.contains("Single", ignoreCase = true) ||
+                    item.subtitle.contains("EP", ignoreCase = true)
+                HomeFilter.ARTISTS -> item.browseId?.startsWith("UC") == true ||
+                    item.subtitle.contains("Artist", ignoreCase = true)
+            }
+        }
+        if (items.isEmpty()) null else shelf.copy(items = items)
+    }
+}
+
 @Composable
 private fun HomeChipRow(
     chips: List<HomeChip>,
     selected: HomeChip?,
     onSelect: (HomeChip?) -> Unit,
+    avatarUrl: String?,
+    listenerName: String?,
+    onAvatarClick: (() -> Unit)?,
+    filter: HomeFilter,
+    onFilterSelect: (HomeFilter) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    fun tick() {
+        if (HapticsSettings.enabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        item(key = "home-avatar") {
+            Box(
+                modifier = Modifier
+                    .size(CHIP_HEIGHT)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface)
+                    .clickable(enabled = onAvatarClick != null) { onAvatarClick?.invoke() },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (avatarUrl != null) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = listenerName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = listenerName?.trim()?.firstOrNull()?.uppercase() ?: "B",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.surface,
+                    )
+                }
+            }
+        }
+        items(HomeFilter.entries) { entry ->
+            HomeChipItem(
+                title = stringResource(
+                    when (entry) {
+                        HomeFilter.ALL -> Res.string.home_filter_all
+                        HomeFilter.SONGS -> Res.string.home_filter_songs
+                        HomeFilter.ALBUMS -> Res.string.albums
+                        HomeFilter.ARTISTS -> Res.string.artists
+                    },
+                ),
+                selected = entry == filter,
+                onClick = {
+                    tick()
+                    onFilterSelect(entry)
+                },
+            )
+        }
         items(chips) { chip ->
             HomeChipItem(
                 title = chip.title,
                 selected = chip == selected,
                 onClick = {
-                    if (HapticsSettings.enabled) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    tick()
                     onSelect(if (chip == selected) null else chip)
                 },
             )
@@ -460,12 +555,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     isPlaying: Boolean,
     speedDialGrid: Boolean,
 ) {
-    val speedDialKey = if (speedDialGrid) {
+    // The quick grid is drawn from the listener's own shelf: Listen again /
+    // Speed dial when the feed sends it, else the first list shelf (Quick
+    // picks, Recents), else the lead shelf. Real items only, at most eight.
+    val quickGridShelf = if (speedDialGrid) {
         shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
-            ?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
+            ?: shelves.firstOrNull { it.layout == ShelfLayout.LIST && it.items.isNotEmpty() }
+            ?: shelves.firstOrNull { it.items.size >= 4 }
     } else {
         null
     }
+    val speedDialKey = quickGridShelf?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
     val natural = buildList {
         if (onTopPickClick != null) {
             add(HomeSectionPref(HomeLayout.TOP_PICKS, "Top Picks"))
@@ -505,14 +605,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                 item(key = section.key) {
                     val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
                     if (section.key == speedDialKey) {
-                        val title = stringResource(Res.string.speed_dial)
-                        SpeedDialShelf(
+                        QuickGridShelf(
                             shelf = shelf,
-                            title = title,
-                            onItemClick = { item -> onItemClick(item, title) },
+                            onItemClick = openItem,
                             onItemLongPress = onItemLongPress,
                             currentSong = currentSong,
                             isPlaying = isPlaying,
+                        )
+                    } else if (shelf.isRadioShelf()) {
+                        RadioShelf(
+                            shelf = shelf,
+                            onItemClick = openItem,
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                        )
+                    } else if (shelf.isArtistsShelf()) {
+                        ArtistsShelf(
+                            shelf = shelf,
+                            onItemClick = openItem,
+                            onItemLongPress = onItemLongPress,
                         )
                     // Listen again and Quick picks are lists on the web player,
                     // as Recents is here: one pager for all three.
@@ -554,6 +666,170 @@ private fun List<HomeSectionPref>.withSpeedDialLeading(key: String?, layout: Hom
     val at = indexOfFirst { it.key == key }
     if (at <= 0) return this
     return toMutableList().also { it.add(0, it.removeAt(at)) }
+}
+
+/** Whether this shelf is a recommendation/radio shelf, drawn with large cards. */
+private fun HomeShelf.isRadioShelf(): Boolean {
+    val t = title.trim().lowercase()
+    return t == "mixed for you" || t.startsWith("similar to") ||
+        t.contains("recommended") || t.contains("radio") || t.contains("stations")
+}
+
+/** Whether this shelf lists artists, drawn with round artwork. */
+private fun HomeShelf.isArtistsShelf(): Boolean {
+    val t = title.trim().lowercase()
+    return t == "artists" || t == "artists on the rise" || t.endsWith("artists")
+}
+
+/**
+ * BeatBliss's quick grid at the head of Home: two columns of compact tiles
+ * (cover left, title right) from the listener's own shelf — at most eight
+ * real items, fewer when the shelf is short, never placeholders.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun QuickGridShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+) {
+    val items = remember(shelf.items) { shelf.items.take(8) }
+    val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+    Column(
+        modifier = Modifier
+            .padding(horizontal = PAGE_GUTTER)
+            .padding(bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items.chunked(2).forEach { rowItems ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowItems.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                            )
+                            .contextClick(onItemLongPress?.let { { it(item) } }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(56.dp)) {
+                            AsyncImage(
+                                model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (isCurrentItem(item) && isPlaying) {
+                                SearchPlayingBars(Modifier.align(Alignment.Center))
+                            }
+                        }
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                    }
+                }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Recommendation shelves as large cards in a sideways row. */
+@Composable
+private fun RadioShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    currentSong: Song?,
+    isPlaying: Boolean,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(stringResource(Res.string.home_radio_for_you), large = true)
+        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        ShelfRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(shelf.items) { item ->
+                ShelfCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongPress = onItemLongPress?.let { { it(item) } },
+                    modifier = Modifier.width(168.dp),
+                    isCurrent = isCurrentItem(item),
+                    isPlaying = isCurrentItem(item) && isPlaying,
+                )
+            }
+        }
+    }
+}
+
+/** Artist shelves with round artwork and the name underneath. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArtistsShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    Column(Modifier.padding(bottom = 26.dp)) {
+        SectionHeader(
+            if (shelf.title.trim().equals("Artists", ignoreCase = true)) {
+                stringResource(Res.string.home_artists_you_like)
+            } else {
+                shelf.title
+            },
+            large = true,
+        )
+        ShelfRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(shelf.items) { item ->
+                Column(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .longPressMenuClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongPress?.let { { it(item) } },
+                        )
+                        .contextClick(onItemLongPress?.let { { it(item) } }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AsyncImage(
+                        model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                            .thumbnailBorder(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** The same four-rows-per-page treatment used by an artist's Top songs. */

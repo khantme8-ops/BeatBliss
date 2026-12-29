@@ -291,6 +291,7 @@ import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScr
 import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.LocalAppBackdrop
+import com.music.bitchord.ui.components.BeatBlissLoadingScreen
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
@@ -521,6 +522,21 @@ class MainActivity : AppCompatActivity() {
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
+                    // BeatBliss loading screen over Home on a cold launch.
+                    // Home composes and loads underneath it, so startup is
+                    // never held up; the overlay simply fades away.
+                    var showLoading by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) {
+                        delay(1600)
+                        showLoading = false
+                    }
+                    AnimatedVisibility(
+                        visible = showLoading,
+                        enter = EnterTransition.None,
+                        exit = fadeOut(animationSpec = tween(durationMillis = 380)),
+                    ) {
+                        BeatBlissLoadingScreen()
+                    }
                 }
                 }
             }
@@ -3751,6 +3767,8 @@ private fun BitChordApp(
                                     topPicks = topPicks,
                                     topPicksLoading = topPicksLoading,
                                     listenerName = account?.name,
+                                    avatarUrl = account?.thumbnailUrl,
+                                    onAvatarClick = { showAccountSelector = true },
                                     // Neither shelf is drawn without its callback.
                                     onTopPickClick = openTopPick.takeUnless { hideTopPicks },
                                     onMoodClick = playMood.takeUnless { hideHomeMoods },
