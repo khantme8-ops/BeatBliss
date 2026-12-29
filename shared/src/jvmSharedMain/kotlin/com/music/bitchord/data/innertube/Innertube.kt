@@ -624,6 +624,24 @@ object Innertube {
      *   than to show them.
      */
     suspend fun browse(browseId: String, params: String? = null, language: String? = null): JsonObject {
+        // Not signed in: ask exactly like search does — anonymous WEB_REMIX.
+        // Search lists on a region-blocked connection while the signed-in
+        // shaped browse (visitor id, session context) comes back empty, and
+        // with no account there is nothing personalised to lose.
+        if (cookie == null && isPublicBrowseId(browseId)) {
+            val anon = runCatching {
+                postMusicAnonymous("browse") {
+                    put("browseId", browseId)
+                    params?.let { put("params", it) }
+                }
+            }.getOrNull()
+            if (anon != null && hasShelfContent(anon)) return anon
+            Log.w(TAG, "browse $browseId anonymous WEB_REMIX empty; anonymous ANDROID_MUSIC retry")
+            val mobile = runCatching { browseMobile(browseId, params) }.getOrNull()
+            if (mobile != null && hasShelfContent(mobile)) return mobile
+            if (anon != null) return anon
+            if (mobile != null) return mobile
+        }
         val first = postMusic("browse", language = language) {
             put("browseId", browseId)
             params?.let { put("params", it) }
@@ -634,7 +652,7 @@ object Innertube {
         // Explore / Library empty). Public pages retry anonymous — WEB_REMIX
         // first, then ANDROID_MUSIC. Account pages keep the cookie but retry
         // as ANDROID_MUSIC, the client the official app reads them with.
-        if (cookie == null || hasShelfContent(first)) return first
+        if (hasShelfContent(first)) return first
         if (isPublicBrowseId(browseId)) {
             Log.w(TAG, "browse $browseId signed-in empty; anonymous WEB_REMIX retry")
             val anon = runCatching {
@@ -649,7 +667,7 @@ object Innertube {
             if (mobile != null && hasShelfContent(mobile)) return mobile
             return anon ?: mobile ?: first
         }
-        if (isAccountBrowseId(browseId)) {
+        if (cookie != null && isAccountBrowseId(browseId)) {
             Log.w(TAG, "browse $browseId signed-in empty; cookie ANDROID_MUSIC retry")
             val mobile = runCatching {
                 postMusic(
@@ -745,8 +763,8 @@ object Innertube {
         }
         // Home paging: a signed-in continuation can come back empty where
         // Music has not launched even when the anonymous first page worked.
-        if (cookie == null || hasShelfContent(first)) return first
-        Log.w(TAG, "browse continuation signed-in empty; anonymous retry")
+        if (hasShelfContent(first)) return first
+        Log.w(TAG, "browse continuation empty; anonymous retry")
         val anon = runCatching {
             postMusicAnonymous(endpoint = "browse", query = query) {
                 put("continuation", token)
