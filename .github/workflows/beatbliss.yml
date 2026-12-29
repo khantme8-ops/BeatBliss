@@ -69,9 +69,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           TAG="v${VERSION}-beatbliss"
+          # Fixed update format for every release (release-notes.md):
+          #   ## What's new
+          #   - summary bullets
+          #   Update size: {{APK_SIZE_MB}} MB
+          #   Update version: v{{VERSION}}
+          # The size is the built arm64 APK's real size, computed here
+          # rather than hard-coded in release-notes.md, where it would
+          # go stale. Fail loudly if a placeholder goes missing so a
+          # release never ships with the format broken.
+          grep -q '{{APK_SIZE_MB}}' .github/release-notes.md
+          grep -q '{{VERSION}}' .github/release-notes.md
+          APK="dist/BeatBliss-v${VERSION}_arm64-v8a.apk"
+          if [ ! -f "$APK" ]; then
+            APK="dist/BeatBliss-v${VERSION}.apk"
+          fi
+          APK_SIZE_MB=$(awk -v bytes="$(stat -c%s "$APK")" 'BEGIN { printf "%.1f", bytes / (1024 * 1024) }')
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          sed -e "s/{{VERSION}}/${VERSION}/g" -e "s/{{APK_SIZE_MB}}/${APK_SIZE_MB}/g" \
+            .github/release-notes.md > "$NOTES"
+          if grep -q '{{' "$NOTES"; then
+            echo "Unfilled placeholder left in release notes" >&2
+            exit 1
+          fi
+          echo "Release notes APK: $APK (${APK_SIZE_MB} MB)"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk --clobber
+            gh release edit "$TAG" --title "BeatBliss v${VERSION}" --notes-file "$NOTES"
           else
-            gh release create "$TAG" dist/*.apk --title "BeatBliss v${VERSION}" --notes "BeatBliss v${VERSION}. Redmi 13 / most phones: BeatBliss-v${VERSION}_arm64-v8a.apk. Uninstall pre-v1.1.0 BeatBliss once before installing; in-app updates work from v1.1.0 on."
+            gh release create "$TAG" dist/*.apk --title "BeatBliss v${VERSION}" --notes-file "$NOTES"
           fi
