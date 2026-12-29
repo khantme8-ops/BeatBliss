@@ -164,6 +164,9 @@ object Innertube {
      */
     private const val ANDROID_MUSIC_CLIENT_ID = "21"
     private const val ANDROID_MUSIC_VERSION = "7.21.50"
+    private const val ANDROID_MUSIC_USER_AGENT =
+        "com.google.android.apps.youtube.music/7.21.50 " +
+            "(Linux; U; Android 15; en_US; Pixel 9 Pro; Build/AP4A.250205.002) gzip"
 
     private const val TAG = "BitChord"
 
@@ -620,11 +623,89 @@ object Innertube {
      *   that needs YouTube's titles in one fixed language to read them, rather
      *   than to show them.
      */
-    suspend fun browse(browseId: String, params: String? = null, language: String? = null): JsonObject =
-        postMusic("browse", language = language) {
+    suspend fun browse(browseId: String, params: String? = null, language: String? = null): JsonObject {
+        val first = postMusic("browse", language = language) {
             put("browseId", browseId)
             params?.let { put("params", it) }
         }
+        // BeatBliss v1.1.5: signed-in WEB_REMIX can answer empty / shelf-less
+        // where YouTube Music has not launched, while anonymous search works
+        // (measured on a Myanmar connection, VPN off: Search lists, Home /
+        // Explore / Library empty). Public pages retry anonymous — WEB_REMIX
+        // first, then ANDROID_MUSIC. Account pages keep the cookie but retry
+        // as ANDROID_MUSIC, the client the official app reads them with.
+        if (cookie == null || hasShelfContent(first)) return first
+        if (isPublicBrowseId(browseId)) {
+            Log.w(TAG, "browse $browseId signed-in empty; anonymous WEB_REMIX retry")
+            val anon = runCatching {
+                postMusicAnonymous("browse") {
+                    put("browseId", browseId)
+                    params?.let { put("params", it) }
+                }
+            }.getOrNull()
+            if (anon != null && hasShelfContent(anon)) return anon
+            Log.w(TAG, "browse $browseId anonymous WEB_REMIX empty; anonymous ANDROID_MUSIC retry")
+            val mobile = runCatching { browseMobile(browseId, params) }.getOrNull()
+            if (mobile != null && hasShelfContent(mobile)) return mobile
+            return anon ?: mobile ?: first
+        }
+        if (isAccountBrowseId(browseId)) {
+            Log.w(TAG, "browse $browseId signed-in empty; cookie ANDROID_MUSIC retry")
+            val mobile = runCatching {
+                postMusic(
+                    "browse",
+                    clientId = ANDROID_MUSIC_CLIENT_ID,
+                    clientName = "ANDROID_MUSIC",
+                    clientVersionOverride = ANDROID_MUSIC_VERSION,
+                    userAgent = ANDROID_MUSIC_USER_AGENT,
+                ) {
+                    put("browseId", browseId)
+                    params?.let { put("params", it) }
+                }
+            }.getOrNull()
+            if (mobile != null && hasShelfContent(mobile)) return mobile
+            return mobile ?: first
+        }
+        return first
+    }
+
+    /** Pages anyone may read; safe to retry without the account. */
+    private fun isPublicBrowseId(browseId: String): Boolean =
+        browseId in PUBLIC_BROWSE_IDS ||
+            browseId.startsWith("FEmusic_moods") ||
+            browseId.startsWith("FEmusic_genres")
+
+    /** Pages that only exist for the signed-in account. */
+    private fun isAccountBrowseId(browseId: String): Boolean =
+        browseId.startsWith("FEmusic_liked") ||
+            browseId.startsWith("FEmusic_library") ||
+            browseId == "FEmusic_history" ||
+            browseId == "VLLM"
+
+    private val PUBLIC_BROWSE_IDS = setOf(
+        "FEmusic_home",
+        "FEmusic_explore",
+        "FEmusic_new_releases",
+        "FEmusic_mixed_for_you",
+        "FEmusic_charts",
+    )
+
+    /**
+     * True when a browse answer actually carries shelves/items, not just an
+     * empty envelope — the region-block shape is HTTP 200 with contents
+     * present but no shelf renderer anywhere inside.
+     */
+    private fun hasShelfContent(element: JsonElement): Boolean = when (element) {
+        is JsonObject -> element.entries.any { (key, value) ->
+            (key.endsWith("ShelfRenderer") ||
+                key == "musicTwoRowItemRenderer" ||
+                key == "musicResponsiveListItemRenderer" ||
+                key == "musicCarouselShelfRenderer") ||
+                hasShelfContent(value)
+        }
+        is JsonArray -> element.any(::hasShelfContent)
+        else -> false
+    }
 
     /**
      * The same page as [browse], asked as the Android Music client.
@@ -645,6 +726,7 @@ object Innertube {
             clientId = ANDROID_MUSIC_CLIENT_ID,
             clientName = "ANDROID_MUSIC",
             clientVersion = ANDROID_MUSIC_VERSION,
+            userAgent = ANDROID_MUSIC_USER_AGENT,
         ) {
             put("browseId", browseId)
             params?.let { put("params", it) }
@@ -656,13 +738,35 @@ object Innertube {
      * query parameters rather than in the body, and answers with a bare
      * continuation envelope carrying the same row renderers.
      */
-    suspend fun browseContinuation(token: String): JsonObject = postMusic(
-        endpoint = "browse",
-        // The web client passes the token in the body and the older query-string
-        // form is still honoured; both are sent so either is enough.
-        query = mapOf("ctoken" to token, "continuation" to token, "type" to "next"),
-    ) {
-        put("continuation", token)
+    suspend fun browseContinuation(token: String): JsonObject {
+        val query = mapOf("ctoken" to token, "continuation" to token, "type" to "next")
+        val first = postMusic(endpoint = "browse", query = query) {
+            put("continuation", token)
+        }
+        // Home paging: a signed-in continuation can come back empty where
+        // Music has not launched even when the anonymous first page worked.
+        if (cookie == null || hasShelfContent(first)) return first
+        Log.w(TAG, "browse continuation signed-in empty; anonymous retry")
+        val anon = runCatching {
+            postMusicAnonymous(endpoint = "browse", query = query) {
+                put("continuation", token)
+            }
+        }.getOrNull()
+        if (anon != null && hasShelfContent(anon)) return anon
+        val mobile = runCatching {
+            postMusicAnonymous(
+                endpoint = "browse",
+                query = query,
+                clientId = ANDROID_MUSIC_CLIENT_ID,
+                clientName = "ANDROID_MUSIC",
+                clientVersion = ANDROID_MUSIC_VERSION,
+                userAgent = ANDROID_MUSIC_USER_AGENT,
+            ) {
+                put("continuation", token)
+            }
+        }.getOrNull()
+        if (mobile != null && hasShelfContent(mobile)) return mobile
+        return anon ?: mobile ?: first
     }
 
     /** Signed-in profile: display name, email/handle and avatar. */
@@ -1343,6 +1447,11 @@ object Innertube {
         region: String? = currentRegion,
         /** The `hl` to ask in; the app's own language when null. */
         language: String? = null,
+        /** Which client to ask as; the web one unless a caller needs another. */
+        clientId: String = WEB_REMIX_CLIENT_ID,
+        clientName: String = "WEB_REMIX",
+        clientVersionOverride: String? = null,
+        userAgent: String = WEB_USER_AGENT,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         val hl = language ?: currentLanguage
@@ -1353,7 +1462,7 @@ object Innertube {
         // a special case implemented by whichever screen happened to open.
         if (cookie != null) ensureSessionScope()
         val session = scope
-        val clientVersion = webRemixVersion
+        val clientVersion = clientVersionOverride ?: webRemixVersion
         val response = postWithHostFallback(endpoint) { base ->
             withRetry {
                 client.post("$base/$endpoint") {
@@ -1361,7 +1470,7 @@ object Innertube {
                 parameter("key", WEB_REMIX_API_KEY)
                 parameter("prettyPrint", "false")
                 parameter("hl", hl)
-                header("User-Agent", WEB_USER_AGENT)
+                header("User-Agent", userAgent)
                 header("Accept-Language", language ?: acceptLanguageHeader)
                 query.forEach { (key, value) -> parameter(key, value) }
                 header("X-Origin", MUSIC_ORIGIN)
@@ -1370,7 +1479,7 @@ object Innertube {
                 // Stats pings are only honoured for a session Google recognises
                 // as a real client, so identify as one here too — the visitor
                 // id is minted on the first call and reused for the session.
-                header("X-YouTube-Client-Name", WEB_REMIX_CLIENT_ID)
+                header("X-YouTube-Client-Name", clientId)
                 header("X-YouTube-Client-Version", clientVersion)
                 visitorData?.let { header("X-Goog-Visitor-Id", it) }
                 cookie?.let { c ->
@@ -1386,7 +1495,7 @@ object Innertube {
                     buildJsonObject {
                         putJsonObject("context") {
                             putJsonObject("client") {
-                                put("clientName", "WEB_REMIX")
+                                put("clientName", clientName)
                                 put("clientVersion", clientVersion)
                                 put("hl", hl)
                                 region?.let { put("gl", it) }
@@ -1426,12 +1535,14 @@ object Innertube {
      */
     private suspend fun postMusicAnonymous(
         endpoint: String,
+        query: Map<String, String> = emptyMap(),
         /** The context's `gl`; null sends none. */
         region: String? = currentRegion,
         /** Which client to ask as; the web one unless a caller needs another. */
         clientId: String = WEB_REMIX_CLIENT_ID,
         clientName: String = "WEB_REMIX",
         clientVersion: String = webRemixVersion,
+        userAgent: String = WEB_USER_AGENT,
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         logWireLocale()
@@ -1441,7 +1552,7 @@ object Innertube {
                 contentType(ContentType.Application.Json)
                 parameter("key", WEB_REMIX_API_KEY)
                 parameter("prettyPrint", "false")
-                header("User-Agent", WEB_USER_AGENT)
+                header("User-Agent", userAgent)
                 header("X-Origin", MUSIC_ORIGIN)
                 header("Origin", MUSIC_ORIGIN)
                 header("Referer", "$MUSIC_ORIGIN/")
@@ -1449,6 +1560,7 @@ object Innertube {
                 header("X-YouTube-Client-Version", clientVersion)
                 header("Accept-Language", acceptLanguageHeader)
                 parameter("hl", currentLanguage)
+                query.forEach { (key, value) -> parameter(key, value) }
                 visitorData?.let { header("X-Goog-Visitor-Id", it) }
                 // No Cookie / Authorization headers — anonymous request.
                 setBody(

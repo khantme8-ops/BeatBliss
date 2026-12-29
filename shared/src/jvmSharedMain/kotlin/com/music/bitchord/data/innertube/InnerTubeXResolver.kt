@@ -545,7 +545,11 @@ object InnerTubeXResolver {
 
     /** The signed-in client an ordinary song is asked of first: YouTube Music's own web app. */
     private const val SIGNED_IN_CLIENT = "WEB_REMIX"
-    private const val SIGNED_IN_FAILURE_LIMIT = 3
+    // BeatBliss v1.1.5: one signed-in WEB_REMIX refusal is enough to
+    // prioritise the anonymous clients for a while — where YouTube Music
+    // has not launched, the signed-in ask fails on every track and each
+    // retry is pure delay before the anonymous clients that do answer.
+    private const val SIGNED_IN_FAILURE_LIMIT = 1
 
     /** Every client in InnerTubeX's catalog that sends the account's cookie when there is one. */
     private val ACCOUNT_CLIENT_IDS: Set<String> by lazy {
