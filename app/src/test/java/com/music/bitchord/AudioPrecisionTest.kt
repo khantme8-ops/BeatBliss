@@ -95,10 +95,8 @@ class AudioPrecisionTest {
     }
 
     @Test
-    fun `the limiter engages for spatial and echo processing`() {
-        assertTrue(dspNeedsLimiter(false, spatialEnabled = true, false, false))
-        assertTrue(dspNeedsLimiter(false, false, false, echoEngaged = true))
-        assertTrue(dspNeedsLimiter(false, false, transitionFiltering = true, false))
-        assertEquals(false, dspNeedsLimiter(false, false, false, false))
+    fun `the limiter engages for spatial processing`() {
+        assertTrue(dspNeedsLimiter(false, spatialEnabled = true))
+        assertEquals(false, dspNeedsLimiter(false, false))
     }
 }

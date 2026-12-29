@@ -7,7 +7,8 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <!-- BeatBliss doodle style: black tiles, white glyphs (Android Auto accent). -->
-    <color name="beatbliss_black">#FF000000</color>
+    <!-- BeatBliss logo colours: black tile, green triangle (Android Auto accent). -->
+    <color name="beatbliss_black">#FF161313</color>
+    <color name="beatbliss_green">#FF20B653</color>
     <color name="beatbliss_white">#FFFFFFFF</color>
 </resources>
