@@ -16,18 +16,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import coil3.PlatformContext
 import coil3.compose.LocalPlatformContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasSource
 import com.music.bitchord.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import com.music.bitchord.data.model.QueueEntryIdentity
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import kotlin.math.abs
@@ -94,8 +99,7 @@ fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
 }
 
 /**
- * The full-size cover request, shared by the player and the AutoMix prepared cover so
- * a prepared decode is the entry the player then reads. Coil leaves size out of the
+ * The full-size cover request. Coil leaves size out of the
  * memory-cache key, and the blur and palette reads load the same URL at thumbnail
  * sizes; under a URL-only key their small decode could replace the full one, and the
  * next track's hold-over placeholder came up pixelated. The extra keeps the full-size
@@ -148,15 +152,6 @@ internal class PlayerArtwork(
 
     /** This cover's memory-cache entry, once it has been drawn. */
     private var shown: MemoryCache.Key? = null
-    private var decodedCover: DecodedAutoMixCover? = null
-    private var decodedDuringMix: Long? = null
-
-    fun decodedCoverBefore(generation: Long): DecodedAutoMixCover? =
-        decodedCover?.takeIf { decodedDuringMix != generation }
-
-    fun noteDisplayedCover(cover: DecodedAutoMixCover) {
-        shown = cover.cacheKey
-    }
 
     /**
      * What the next cover should stand on while it loads: this one, or, if it
@@ -188,12 +183,11 @@ internal class PlayerArtwork(
     val request: ImageRequest by derivedStateOf {
         val attempt = attempt
         playerCoverRequest(context, url)
-            // Not part of the cache key, so the AutoMix prepared cover still shares it.
             .placeholderMemoryCacheKey(holdOver)
             // What makes a retry a new request as far as Coil's model comparison
             // is concerned. Only from the second go onwards, so the ordinary
-            // request keeps the memory-cache identity of the AutoMix prepared cover
-            // and of a same-size widget request. The disk key is unaffected either way.
+            // request keeps the memory-cache identity of a same-size widget
+            // request. The disk key is unaffected either way.
             .apply { if (attempt > 0) memoryCacheKeyExtra("attempt", attempt.toString()) }
             .build()
     }
@@ -208,8 +202,6 @@ internal class PlayerArtwork(
         if (state is AsyncImagePainter.State.Success) {
             failed = false
             shown = state.result.memoryCacheKey
-            decodedCover = state.result.decodedAutoMixCover()
-            decodedDuringMix = PlayerPlatform.host.autoMixVisualState?.value?.takeIf { it.mixActive }?.generation
         }
         if (state is AsyncImagePainter.State.Error) failed = true
     }
@@ -369,3 +361,34 @@ internal fun rememberPlayerVolume(): PlayerVolume {
     return volume
 }
 
+
+/** Which occurrence of [song] in the queue is playing, for keying artwork state. */
+internal fun coverOccurrence(song: Song, queue: List<Song>, index: Int): QueueEntryIdentity? {
+    val current = queue.getOrNull(index) ?: return null
+    if (current.videoId != song.videoId || current.queueEntryId != song.queueEntryId) return null
+    val ordinal = (0 until index).count {
+        queue[it].videoId == song.videoId && queue[it].queueEntryId == song.queueEntryId
+    }
+    return QueueEntryIdentity(song.videoId, song.queueEntryId, ordinal)
+}
+
+/** The player's still cover. */
+@Composable
+internal fun PlayerCover(art: PlayerArtwork, modifier: Modifier) {
+    AsyncImage(
+        model = art.request,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        onState = art::onState,
+        modifier = modifier,
+    )
+}
+
+/** Hosts the current animated cover clip, keyed by its URL. */
+@Composable
+internal fun CanvasPresentationHost(
+    current: CanvasArtwork?,
+    render: @Composable (CanvasArtwork) -> Unit,
+) {
+    if (current != null) key(current.url) { render(current) }
+}

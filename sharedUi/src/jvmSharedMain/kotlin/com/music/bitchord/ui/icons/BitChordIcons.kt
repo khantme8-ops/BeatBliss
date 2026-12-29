@@ -337,8 +337,8 @@ object BitChordIcons {
     internal val QueueRepeatOne: ImageVector by lazy { queueRepeatGlyph("bc_queue_repeat_one", one = true) }
 
     /**
-     * The queue's glyphs share one weight and footprint with [Infinity] and
-     * [QueueAutoMix] beside them: about 18 x 13 including the stroke, at
+     * The queue's glyphs share one weight and footprint with [Infinity]
+     * beside them: about 18 x 13 including the stroke, at
      * [QUEUE_MODE_STROKE]. Shuffle and repeat carry more lines than the
      * lemniscate, so at the family's [STROKE] they read heavier than it.
      */
@@ -449,30 +449,6 @@ object BitChordIcons {
                 curveTo(13.9f, 9.1f, 15.3f, 8f, 16.9f, 8f)
                 arcToRelative(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0f, 8f)
                 curveTo(15.3f, 16f, 13.9f, 14.9f, 12f, 12f)
-            }
-        }.build()
-    }
-
-    /** Outlined disc behind a solid disc with a center hole, for the queue's AutoMix control. */
-    internal val QueueAutoMix: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_queue_automix",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(stroke = stroke, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
-                moveTo(11.7f, 16.5f)
-                arcToRelative(5.65f, 5.65f, 0f, isMoreThanHalf = true, isPositiveArc = true, 0f, -9f)
-            }
-            path(fill = stroke, pathFillType = PathFillType.EvenOdd) {
-                moveTo(9.4f, 12f)
-                arcToRelative(5.8f, 5.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 11.6f, 0f)
-                arcToRelative(5.8f, 5.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, -11.6f, 0f)
-                close()
-                moveTo(13.8f, 12f)
-                arcToRelative(1.4f, 1.4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 2.8f, 0f)
-                arcToRelative(1.4f, 1.4f, 0f, isMoreThanHalf = false, isPositiveArc = true, -2.8f, 0f)
-                close()
             }
         }.build()
     }

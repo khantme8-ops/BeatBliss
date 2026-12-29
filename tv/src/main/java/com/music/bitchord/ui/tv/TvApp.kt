@@ -562,11 +562,11 @@ private fun TvTopBar(
         Icon(
             painter = painterResource(R.drawable.ic_logo),
             contentDescription = "BeatBliss",
-            tint = TvGlass.TextPrimary,
+            tint = Color.Unspecified,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .height(21.dp)
-                .aspectRatio(730f / 484f),
+                .height(28.dp)
+                .aspectRatio(1f),
         )
         TvAvatarButton(
             imageUrl = if (signedIn) avatarUrl else null,
@@ -654,23 +654,21 @@ private fun TvAvatarButton(
     }
 }
 
-/** The BitChord mark, for the few places that show the app itself. */
+/** The BeatBliss mark, for the few places that show the app itself. */
 @Composable
 fun TvAppMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 96.dp) {
     Box(
         modifier = modifier
             .size(size)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(size * 0.225f))
-            .background(
-                Brush.linearGradient(listOf(Color(0xFFFF5468), Color(0xFFE3173A))),
-            ),
+            .background(Color(0xFF161313)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_logo),
             contentDescription = "BeatBliss",
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.52f),
+            tint = Color.Unspecified,
+            modifier = Modifier.size(size * 0.92f),
         )
     }
 }

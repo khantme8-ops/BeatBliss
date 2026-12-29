@@ -2,7 +2,6 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.data.canvas.CanvasArtwork
@@ -13,11 +12,6 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.data.settings.PlayerTheme
-import com.music.bitchord.data.settings.SmartAnalysis
-import com.music.bitchord.data.settings.MixBlend
-import com.music.bitchord.data.settings.MixTransitionView
-import com.music.bitchord.data.settings.TransitionWindow
-import com.music.bitchord.playback.AutoMixVisualState
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,24 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface PlayerHost {
     val settings: PlayerSettingsSource
-
-    /** Optional in-process feed; platforms without AutoMix leave it absent. */
-    val autoMixVisualState: StateFlow<AutoMixVisualState?>? get() = null
-
-    /** Visual-only seek intent, before the scrubber dispatches its transport command. */
-    fun onAutoMixScrubIntent() = Unit
-
-    /** Incoming layer only. [blur] is off for thumbnails, independently of the reveal. */
-    @Composable
-    fun autoMixIncomingReveal(
-        eased: () -> Float,
-        reducedMotion: () -> Boolean,
-        generation: Long,
-        blur: Boolean,
-    ): Modifier = Modifier.graphicsLayer { alpha = eased() }
-
-    val supportsAutoMixCanvas: Boolean get() = false
-
 
     /** A Canvas already settled for [song], without a lookup. */
     fun cachedCanvas(song: Song): CanvasArtwork?
@@ -324,58 +300,18 @@ interface PlayerSettingsSource {
     val showBestPart: StateFlow<Boolean>
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>
-    val smartAnalysis: StateFlow<SmartAnalysis>
-    /**
-     * Automix's detailed stats line — both songs' analysis, then the planned
-     * mix (loop lengths and what cleared them, the tempo ramp) — or null when
-     * there is nothing to say beyond [smartAnalysis].
-     */
-    val automixDetail: StateFlow<String?>
-    /** The phone is too hot for Automix to start analysing until it cools. */
-    val automixCooling: StateFlow<Boolean>
-    val smartFadeEnabled: StateFlow<Boolean>
-    val autoMixArtwork: StateFlow<AutoMixArtworkPreferences> get() = defaultAutoMixArtwork
-    /** True only while an analysed Automix transition is audibly mixing two tracks. */
-    val smartMixInProgress: StateFlow<Boolean>
-    /** The Automix blend in flight, for the scrubber's beat glow; null between blends. */
-    val smartMixBlend: StateFlow<MixBlend?>
-    /** The Automix blend in flight laid out for the mix popup; null between blends. */
-    val smartMixView: StateFlow<MixTransitionView?>
-    /** Progress through [smartMixView]'s blend, 0..1. */
-    val smartMixProgress: StateFlow<Float>
-    /** The next transition as planned, while the mix popup is open between blends; null otherwise. */
-    val smartMixPreview: StateFlow<MixTransitionView?>
-    val smartTransitionWindow: StateFlow<TransitionWindow?>
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
     val versionAlignmentInProgress: StateFlow<Boolean>
 
-    /** Karaoke turned on in Settings (beta): the lyrics view offers it only then. */
-    val karaokeFeature: StateFlow<Boolean>
-    /** Karaoke, for this session only (SPEC.md). */
-    val karaokeEnabled: StateFlow<Boolean>
-    /** Karaoke's four levels, each 0..1, kept across launches. */
-    val karaokeMix: StateFlow<KaraokeMix>
-    val karaokeStatus: StateFlow<KaraokeStatus>
-    /** This device can't run Karaoke at all. */
-    val karaokeUnsupported: StateFlow<Boolean>
-    /** Karaoke here finds the vocals alone: the phone is too slow (or short of memory) for the four stems. */
-    val karaokeVocalsOnly: StateFlow<Boolean>
-
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
-    fun setKaraokeEnabled(on: Boolean)
-    fun setKaraokeLevel(stem: KaraokeStem, value: Float)
-    /** Whether the mix popup is up, so the host lays out [smartMixPreview] for it. */
-    fun setMixViewOpen(open: Boolean)
 }
 
 /** The player's name for the installed host's settings, read where AppSettings used to be. */
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
-
-private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000
@@ -480,22 +416,6 @@ class CanvasVideoSpec(
     val onStillCaptured: (ImageBitmap?, Long) -> Unit,
     val onResumed: () -> Unit,
     val nowPlaying: Boolean = false,
-    val organicReveal: CanvasOrganicReveal? = null,
-)
-
-/** Audio-clock coverage, independent of the video slot's presentation alpha. */
-class CanvasOrganicReveal(
-    val generation: Long,
-    val progress: () -> Float,
-    val allowSpatialMask: Boolean,
-    val outgoingStill: CanvasStillRevealTarget? = null,
-)
-
-/** The still sleeve's full-width, top-aligned bounds in the outgoing view's pixels. */
-class CanvasStillRevealTarget(
-    val bounds: IntSize,
-    val bottomFade: Float,
-    val presentationAlpha: () -> Float,
 )
 
 /**
@@ -546,8 +466,6 @@ fun CanvasArtworkPlayer(
     /** The clip has moved on from the frame it was last captured or started at. */
     onResumed: () -> Unit = {},
     nowPlaying: Boolean = false,
-    /** Optional spatial reveal for a compatible incoming slot. */
-    organicReveal: CanvasOrganicReveal? = null,
 ) {
     PlayerPlatform.host.CanvasVideo(
         CanvasVideoSpec(
@@ -574,7 +492,6 @@ fun CanvasArtworkPlayer(
             onStillCaptured = onStillCaptured,
             onResumed = onResumed,
             nowPlaying = nowPlaying,
-            organicReveal = organicReveal,
         ),
         modifier,
     )

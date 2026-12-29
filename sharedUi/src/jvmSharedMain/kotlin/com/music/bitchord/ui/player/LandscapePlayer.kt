@@ -356,18 +356,11 @@ internal fun LandscapePlayerLayout(
 @Composable
 internal fun LandscapeArtwork(
     art: PlayerArtwork,
-    autoMixFrames: AutoMixCoverFrames?,
     artLoaded: Boolean,
     canvas: CanvasArtwork?,
-    canvasPair: AutoMixCanvasTracks?,
     canvasRendered: Boolean,
     isPlaying: Boolean,
     onCanvasRenderedChange: (Boolean) -> Unit,
-    hideCanvas: Boolean,
-    /** A hidden clip's opacity: zero, or an outgoing Spotify Canvas fading out before an AutoMix reveal. */
-    hiddenCanvasAlpha: () -> Float = { 0f },
-    /** Hold the outgoing clip on its frame for the AutoMix reveal. */
-    freezeCanvas: Boolean = false,
     transitionAlpha: () -> Float,
     transitionStill: () -> ImageBitmap?,
     transitionStillVisible: () -> Boolean,
@@ -433,59 +426,44 @@ internal fun LandscapeArtwork(
                     modifier = Modifier.fillMaxSize(0.36f),
                 )
             }
-            AutoMixPlayerCover(
+            PlayerCover(
                 art = art,
-                frames = autoMixFrames.baseUnderCanvas(canvasPair),
                 // Not drawn under a clip that got there first — see the
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithContent {
-                        val underFeatheredClip = clipEndFade > 0f && !hideCanvas && clipCover.floatValue >= 1f
+                        val underFeatheredClip = clipEndFade > 0f && clipCover.floatValue >= 1f
                         if ((artLoaded || !canvasRendered) && !underFeatheredClip) drawContent()
-                        if (!hideCanvas && canvas?.source == CanvasSource.APPLE && transitionStillVisible()) {
+                        if (canvas?.source == CanvasSource.APPLE && transitionStillVisible()) {
                             transitionStill()?.let { drawCropped(it, if (artLoaded) transitionAlpha() else 1f) }
                         }
                     },
             )
-            CanvasPresentationHost(canvas, canvasPair?.incomingClip) { clip, standby ->
+            CanvasPresentationHost(canvas) { clip ->
                 CanvasArtworkPlayer(
                     canvas = clip,
                     isPlaying = isPlaying,
-                    pausedForTransition = pausedForTransition || (standby && canvasPair?.started != true) ||
-                        (!standby && freezeCanvas),
+                    pausedForTransition = pausedForTransition,
                     presentationAlpha = {
-                        if (standby) 1f
-                        else if (hideCanvas) hiddenCanvasAlpha()
-                        else if (clip.source != CanvasSource.APPLE) 1f
+                        if (clip.source != CanvasSource.APPLE) 1f
                         else if (transitionStillVisible()) 0f
                         else if (artLoaded) transitionAlpha() else 1f
                     },
-                    captureStill = !standby && !hideCanvas && clip.source == CanvasSource.APPLE && captureStill,
+                    captureStill = clip.source == CanvasSource.APPLE && captureStill,
                     onStillCaptured = { image, position ->
-                        if (!standby && clip.source == CanvasSource.APPLE) onStillCaptured(image, position)
+                        if (clip.source == CanvasSource.APPLE) onStillCaptured(image, position)
                     },
-                    onResumed = { if (!standby && clip.source == CanvasSource.APPLE) onClipResumed() },
-                    onRenderedChanged = {
-                        if (standby) canvasPair?.reportIncoming(it) else {
-                            onCanvasRenderedChange(it)
-                            canvasPair?.reportOutgoing(it)
-                        }
-                    },
-                    revealInstantly = standby,
+                    onResumed = { if (clip.source == CanvasSource.APPLE) onClipResumed() },
+                    onRenderedChanged = onCanvasRenderedChange,
                     nowPlaying = true,
-                    organicReveal = if (standby) canvasPair?.standbyReveal(!pausedForTransition) else null,
                     endFade = clipEndFade,
-                    onCoverChanged = { if (!standby) clipCover.floatValue = it },
-                    frameCapturePx = if (standby || hideCanvas) 0 else frameCapturePx,
-                    refreshFrameEveryMs = refreshFrameEveryMs.takeUnless { standby || hideCanvas || pausedForTransition },
-                    onFrameCaptured = { if (!standby && !hideCanvas) onFrameCaptured(it) },
+                    onCoverChanged = { clipCover.floatValue = it },
+                    frameCapturePx = frameCapturePx,
+                    refreshFrameEveryMs = refreshFrameEveryMs.takeUnless { pausedForTransition },
+                    onFrameCaptured = onFrameCaptured,
                     modifier = Modifier.fillMaxSize(),
                 )
-            }
-            val incoming = autoMixFrames?.incoming
-            if (incoming != null && canvasPair?.liveOutgoing == true && !canvasPair.liveIncoming) {
-                AutoMixIncomingStill(incoming, canvasPair::reveal, canvasPair.generation)
             }
         }
         overlay()
@@ -697,8 +675,7 @@ internal fun LandscapeLyricsPane(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Slots either side, two buttons wide whether or not the toggles are
-            // drawn, so the status line stays centred as lyrics arrive. Karaoke, on
-            // the right, is there with lyrics or without: it splits the audio itself.
+            // drawn, so the status line stays centred as lyrics arrive.
             Box(Modifier.height(34.dp).widthIn(min = LYRICS_TOGGLE_SLOT), contentAlignment = Alignment.CenterStart) {
                 if (hasLyrics) romanizationToggle()
             }

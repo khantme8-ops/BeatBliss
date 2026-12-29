@@ -1050,7 +1050,7 @@ private fun HomeTitle(
                 Icon(
                     painter = painterResource(Res.drawable.ic_logo),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
+                    tint = Color.Unspecified,
                     modifier = Modifier.fillMaxSize(),
                 )
                 if (capTap != null) {
@@ -1090,19 +1090,19 @@ private fun HomeTitle(
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
 
-/** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+/** ic_logo's viewport, 512 x 512. */
+private const val LOGO_ASPECT = 1f
 
-/** The Santa cap's brim against the wordmark's width: about as long as its top stroke. */
-private const val CAP_BRIM_TO_LOGO = 0.66f
+/** The Santa cap's brim against the mark's width: about as wide as the triangle's apex. */
+private const val CAP_BRIM_TO_LOGO = 0.45f
 /**
  * Where the brim's middle sits, as fractions of the mark: tipped as it is, its
  * low left corner overhangs the top stroke's left end, clear of the stroke
  * below, and its raised right end comes down onto the top stroke rather than
  * leaving a hollow under it.
  */
-private const val CAP_ANCHOR_X = 0.52f
-private const val CAP_ANCHOR_Y = 0.21f
+private const val CAP_ANCHOR_X = 0.5f
+private const val CAP_ANCHOR_Y = 0.22f
 /** Worn at a jaunty angle, tipped to the left. */
 private const val CAP_TILT = -18f
 

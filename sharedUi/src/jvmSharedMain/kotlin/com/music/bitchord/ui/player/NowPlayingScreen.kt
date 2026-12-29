@@ -362,19 +362,14 @@ private fun PlayerMeshBackdrop(
     seamTarget: () -> Dp,
     alpha: () -> Float,
     modifier: Modifier = Modifier,
-    ambient: AutoMixAmbient,
     entry: QueueEntryIdentity?,
 ) {
-    val seed = ambient.incoming?.mesh
-    val snapKey = rememberAmbientSnapKey(ambient.snapKey(seed != null))
-    val mix = ambient.mixFor(seed != null)
-    val url = imageUrl ?: ambient.incoming?.resolvedUrl
     // Read in the mesh's own flow, not here — see [rememberArtworkMesh] — so a
     // clip followed live reaches composition only as it starts and stops.
     val currentFrame = rememberUpdatedState(canvasFrame)
     val live by remember { derivedStateOf { currentFrame.value() != null } }
-    val mesh = key(entry ?: trackKey, snapKey) {
-        rememberArtworkMesh(url, { currentFrame.value() }, ART_PX, seed, canvasKey)
+    val mesh = key(entry ?: trackKey) {
+        rememberArtworkMesh(imageUrl, { currentFrame.value() }, ART_PX, canvasKey)
     }
     val currentSeamTarget by rememberUpdatedState(seamTarget)
     val seam = remember { Animatable(Snapshot.withoutReadObservation { seamTarget() }, Dp.VectorConverter) }
@@ -389,18 +384,12 @@ private fun PlayerMeshBackdrop(
             }
         }
     }
-    key(snapKey) {
-        ArtworkMeshBackdrop(
-            mesh = mesh,
-            seam = { seam.value },
-            modifier = modifier.graphicsLayer { this.alpha = alpha() },
-            mix = mix,
-            currentIsOutgoing = entry == mix?.outgoing,
-            directSelection = ambient.direct,
-            directStill = ambient.direct != null && !live,
-            live = live && !reduceAnimationNow(),
-        )
-    }
+    ArtworkMeshBackdrop(
+        mesh = mesh,
+        seam = { seam.value },
+        modifier = modifier.graphicsLayer { this.alpha = alpha() },
+        live = live && !reduceAnimationNow(),
+    )
 }
 
 /** "Reduce animation", for a scope that has no other reason to collect it. */
@@ -416,34 +405,19 @@ private fun LegacyMeshBackdrop(
     canvasKey: Any?,
     trackKey: String,
     modifier: Modifier,
-    ambient: AutoMixAmbient,
     entry: QueueEntryIdentity?,
 ) {
-    val url = imageUrl ?: ambient.incoming?.resolvedUrl
-    val settled = ambient.incoming?.palette
-    val requestedSnap = ambient.snapKey(settled != null)
-    val snapKey = rememberAmbientSnapKey(requestedSnap)
-    val seed = settled ?: cachedArtworkPalette(url).takeIf { ambient.cancelled || ambient.direct != null }
     val frame = canvasFrame()
-    val palette = key(snapKey) { rememberArtworkColors(url, frame, seed, canvasKey) }
-    val mix = ambient.mixFor(settled != null)
+    val palette = rememberArtworkColors(imageUrl, frame, canvasKey)
     MeshGradientBackground(
         palette = palette,
         trackKey = trackKey,
         modifier = modifier,
-        mix = mix,
-        snapKey = snapKey,
-        settled = requestedSnap != null,
-        currentIsOutgoing = entry == mix?.outgoing,
-        directStill = ambient.direct != null && frame == null,
     )
 }
 
 /** How long a full-screen Spotify Canvas holds still after the player has opened. */
 private const val SPOTIFY_CANVAS_RESUME_DELAY_MS = 1_000L
-
-/** How long an outgoing Spotify Canvas takes to fade back to its cover once an AutoMix starts. */
-private const val AUTOMIX_CANVAS_RETIRE_MS = 700
 
 /** [image] filling this scope, centred and cropped as [ContentScale.Crop] would. */
 /** Draws as usual, and keeps what it drew in [layer] for a still taken later. */
@@ -639,10 +613,6 @@ private class LandscapeDockPose(val left: Float, val top: Float, val scale: Floa
 
 /** The placeholder tile's corners — one shape, not a new one every frame it moves. */
 private val TileShape = RoundedCornerShape(8.dp)
-
-/** The endpoint of the ordinary sleeve, not the animated clip's current share. */
-internal fun autoMixStaticSleeveShare(fullBleed: Boolean, settledShare: Float, revealing: Boolean): Float =
-    if (!revealing) settledShare else if (fullBleed) 1f else 0f
 
 /** The same bottom feather for the sleeve and a still drawn below the hero host. */
 private fun Modifier.artworkBottomFade(shown: () -> Float, fraction: () -> Float): Modifier = drawWithContent {
@@ -992,8 +962,6 @@ fun NowPlayingScreen(
     onQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { _, _ -> false },
     onQueueRemoveEntries: suspend (List<QueueEntryIdentity>) -> Unit = {},
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
-    /** The platform's Settings-backed AutoMix control, sized by the queue row. */
-    queueAutoMixControl: (@Composable (Modifier) -> Unit)? = null,
     onOpenMenu: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     /**
@@ -1112,7 +1080,6 @@ fun NowPlayingScreen(
     // CanvasRepository, which is also where the "is this actually the right
     // track" check lives.
     val spotifyCanvasAutoHide by PlayerSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
-    val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
     val videoMode = showsMusicVideo(song)
@@ -1139,31 +1106,7 @@ fun NowPlayingScreen(
     // that asked: the queue can move on to a song while it is still sideways.
     var fullscreenRequested by remember { mutableStateOf(false) }
     val sideways = landscapePlayerAvailable(windowWidth, windowHeight)
-    val artworkGate = autoMixArtworkGate()
-    val canvasPair = rememberAutoMixCanvasPair(coverEntry, queue, isPlaying, sideways, fullCanvasWindow, fullBleedArt, artworkGate)
-    val pair = canvasPair.visual?.takeIf { artworkGate.allows(it.generation) && it.contains(coverEntry) }
-    val promotedCanvas = canvasPair.promoted?.takeIf { it.incoming == coverEntry && !videoMode }
-    // An outgoing Spotify Canvas fades back to its cover as the mix starts, well
-    // before the reveal; the reveal then runs cover to cover. See [AutoMixCanvasPair.beginMix].
-    val retiringCanvas = pair?.retiringClip?.takeIf { pair.started }
-    val canvasRetire = remember { Animatable(0f) }
-    LaunchedEffect(retiringCanvas?.url) {
-        canvasRetire.snapTo(0f)
-        if (retiringCanvas != null) {
-            canvasRetire.animateTo(1f, tween(AUTOMIX_CANVAS_RETIRE_MS, easing = FastOutSlowInEasing))
-        }
-    }
-    val canvasRetired by remember { derivedStateOf { canvasRetire.value >= 1f } }
-    val canvasRetiring = retiringCanvas != null && !canvasRetired
-    // Read from draw/update lambdas only, so the fade does not recompose the screen.
-    val retiringCanvasAlpha: () -> Float = { 1f - canvasRetire.value }
-    val canvas = if (pair?.started == true) {
-        pair.pinnedClip ?: retiringCanvas.takeIf { canvasRetiring }
-    } else promotedCanvas?.incomingClip ?: sessionCanvas
-    val staticCanvasMix = pair?.started == true && !pair.liveOutgoing
-    // A non-Spotify outgoing clip stops on its frame as the reveal begins.
-    val freezeOutgoingCanvas = pair?.liveOutgoing == true && pair.freezeOutgoing
-    val incomingFullWindow = !sideways && fullCanvasWindow && pair?.incomingClip?.source == CanvasSource.SPOTIFY
+    val canvas = sessionCanvas
     LaunchedEffect(sideways) { if (!sideways) fullscreenRequested = false }
     // A tablet is the other way round: landscape is where it is usually held,
     // so the video stays in the player there as it does upright, and full
@@ -1191,7 +1134,7 @@ fun NowPlayingScreen(
             screenOrientation.portrait()
         }
     }
-    var canvasAspect by remember(canvas?.url) { mutableFloatStateOf(promotedCanvas?.incomingAspect ?: 0f) }
+    var canvasAspect by remember(canvas?.url) { mutableFloatStateOf(0f) }
     // Whether the clip actually has a frame on screen right now, and one of
     // them — used to blow the sleeve out to the full-bleed hero treatment and
     // to re-tint the backdrop off the clip's own colours rather than the
@@ -1202,13 +1145,11 @@ fun NowPlayingScreen(
     // sleeve never flashes back in under a clip that never went away, and
     // the Spotify deck keeps its state and captured measurements instead of
     // snapping open mid-loop. A different clip resets them with itself.
-    val canvasRenderedState = remember(canvas?.url) { mutableStateOf(promotedCanvas?.incomingReady == true) }
+    val canvasRenderedState = remember(canvas?.url) { mutableStateOf(false) }
     var canvasSurfaceRendered by canvasRenderedState
-    val canvasRendered = canvasSurfaceRendered && !staticCanvasMix
-    RememberDisplayedAutoMixCanvas(canvasPair, coverEntry, canvas, canvasRendered)
+    val canvasRendered = canvasSurfaceRendered
     var canvasFrame by remember(coverEntry, remoteArt, canvas?.url) { mutableStateOf<ImageBitmap?>(null) }
-    val canvasOwnsAmbient = pair?.started != true
-    val ambientCanvasKey = canvas?.url?.takeIf { canvasOwnsAmbient }?.let { Triple(coverEntry, remoteArt, it) }
+    val ambientCanvasKey = canvas?.url?.let { Triple(coverEntry, remoteArt, it) }
     // Spotify's phone presentation starts with the full control deck over its
     // video. It leaves on a Canvas tap, or after the optional idle timeout.
     var spotifyCanvasControlsOpen by remember(canvas?.url) { mutableStateOf(true) }
@@ -1221,7 +1162,7 @@ fun NowPlayingScreen(
     // itself. Read from a draw scope rather than in composition: it moves every
     // frame of the fade, and the still art it governs is an AsyncImage whose
     // request is rebuilt on each pass and so would not be skipped.
-    val canvasCover = remember(canvas?.url) { mutableFloatStateOf(if (promotedCanvas?.incomingReady == true) 1f else 0f) }
+    val canvasCover = remember(canvas?.url) { mutableFloatStateOf(0f) }
     // What the main player stands on — see [PlayerTheme].
     val playerTheme by PlayerSettings.playerTheme.collectAsStateWithLifecycle()
     // Both meshes follow a playing clip's colours. The blurred still cover has
@@ -1292,9 +1233,6 @@ fun NowPlayingScreen(
     var lyricsControlsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
-    val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
-    // Each tap or slide on Karaoke's controls, which restarts the wait before they hide.
-    var lyricsControlsTouches by remember { mutableIntStateOf(0) }
     var queueControlsOpen by remember { mutableStateOf(true) }
     var queuePaneMounted by remember { mutableStateOf(false) }
     LaunchedEffect(queueSelection.active) {
@@ -1572,16 +1510,10 @@ fun NowPlayingScreen(
     // Never while a finger is on the scrubber or the volume bar: those are the
     // two controls that are *being used* while nothing else on screen moves,
     // and timing out underneath them would take the thing away mid-gesture.
-    // Nor while Karaoke's mic is spinning: the wait starts once it is ready, so
-    // the stem sliders are there to be reached when it is. Touching those
-    // restarts it, as scrolling up does.
-    val karaokeOn by PlayerSettings.karaokeEnabled.collectAsStateWithLifecycle()
-    val karaokeStatus by PlayerSettings.karaokeStatus.collectAsStateWithLifecycle()
-    val karaokePreparing = karaokeOn && karaokeStatus == KaraokeStatus.Preparing
     LaunchedEffect(
-        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging, karaokePreparing, lyricsControlsTouches,
+        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging,
     ) {
-        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging && !karaokePreparing) {
+        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging) {
             delay(LYRICS_CONTROLS_IDLE_MS)
             lyricsControlsOpen = false
         }
@@ -1697,12 +1629,7 @@ fun NowPlayingScreen(
     // never fires again. Keyed on the cover there is nothing to reset: the
     // bitmap really is still loaded, so the state stays true.
     val art = rememberPlayerArtwork(remoteArt)
-    val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)
-    val autoMixFrames = autoMixCover.framesFor(coverEntry, artworkGate)
-    val heroIncomingStill = autoMixFrames?.incoming.takeIf {
-        heroMode && pair?.liveOutgoing == true && !pair.liveIncoming
-    }
-    fun coverLoaded() = autoMixFrames != null || art.loaded
+    fun coverLoaded() = art.loaded
     // Sticky, unlike [PlayerArtwork.loaded]: the banner is the shape of the player rather
     // than a property of the track in it. Waiting on each new cover would
     // collapse the banner into a card and blow it back out on every skip —
@@ -1723,10 +1650,10 @@ fun NowPlayingScreen(
     // can land in the middle of the sleeve coming back out of a panel —
     // recomposed this whole screen to run a block that, every time after the
     // first, had nothing left to do.
-    LaunchedEffect(art, coverEntry, canvasRenderedState, artworkGate) {
+    LaunchedEffect(art, coverEntry, canvasRenderedState) {
         if (heroSettled) return@LaunchedEffect
         snapshotFlow {
-            autoMixCover.framesFor(coverEntry, artworkGate) != null || art.loaded || canvasRenderedState.value
+            art.loaded || canvasRenderedState.value
         }.first { it }
         heroSettled = true
         lastHeroSettled = true
@@ -1774,11 +1701,10 @@ fun NowPlayingScreen(
         volume.dragging,
         lyricsOpen,
         queueOpen,
-        mixing,
     ) {
         if (!spotifyCanvasPresentation || !spotifyCanvasControlsOpen ||
             !spotifyCanvasAutoHide || !isPlaying || scrub.scrubbing || volume.dragging ||
-            lyricsOpen || queueOpen || mixing
+            lyricsOpen || queueOpen
         ) return@LaunchedEffect
         delay(SPOTIFY_CANVAS_CONTROLS_IDLE_MS)
         spotifyCanvasControlsOpen = false
@@ -1791,27 +1717,18 @@ fun NowPlayingScreen(
             spotifyCanvasControlsOpen = true
         }
     }
-    // A transition can begin while Canvas is standing alone. Restore and pin
-    // the compact deck so both the outgoing and incoming song are identified;
-    // normal tap/idle collapsing resumes as soon as the mix finishes.
-    LaunchedEffect(spotifyCanvasPresentation, mixing) {
-        if (spotifyCanvasPresentation && mixing) spotifyCanvasControlsOpen = true
-    }
     // Whether the banner is the presentation at all: full-bleed is on, and there
     // is something to blow out. The collapse is deliberately *not* part of this:
     // the sleeve goes from banner to thumbnail as one movement, rather than the
     // banner waiting on a threshold and then dissolving into a finished
     // thumbnail — see `sleeveRect` down in the layout.
-    val settlingToSquare = !fullBleedArt && pair?.selectedStill == true && heroIncomingStill != null
     val heroT = animateFloatAsState(
         targetValue = if (
             // Latched first, so a clip coming and going isn't listened for
             // once the banner has settled — see [heroSettled].
-            heroMode && (heroSettled || coverLoaded() || canvasRendered) &&
-                !settlingToSquare
+            heroMode && (heroSettled || coverLoaded() || canvasRendered)
         ) 1f else 0f,
-        // Keep the ordinary sleeve at the square endpoint after promotion, too.
-        animationSpec = if (settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",
     )
     val spotifyChromeAlpha by animateFloatAsState(
@@ -1967,11 +1884,7 @@ fun NowPlayingScreen(
 
     // The scrubber's two halves, shared by both layouts so a drop point is held
     // the same way in each — see [PlayerScrub.pendingSeek].
-    val scrubControlsLocked = rememberUpdatedState(controlsLocked)
-    val onScrub: (Float) -> Unit = { fraction ->
-        if (!scrubControlsLocked.value) PlayerPlatform.host.onAutoMixScrubIntent()
-        scrub.drag(fraction)
-    }
+    val onScrub: (Float) -> Unit = { fraction -> scrub.drag(fraction) }
     val onScrubFinished: () -> Unit = {
         // On release only. Ticking the whole way along the bar turns a scrub
         // into a rattle, and the beat that matters is the one that says where
@@ -1990,7 +1903,6 @@ fun NowPlayingScreen(
             onToggleShuffle = onToggleShuffle,
             onCycleRepeat = onCycleRepeat,
             onToggleAutoplay = onToggleAutoplay,
-            autoMixControl = queueAutoMixControl,
         )
     }
 
@@ -2097,7 +2009,6 @@ fun NowPlayingScreen(
                 onDismiss = { lyricsShare = null },
             )
         }
-        MixViewOverlay(hazeState = playerHaze)
     }
 
     // A landscape window — a tablet, or a phone on its side — takes an entirely
@@ -2121,44 +2032,17 @@ fun NowPlayingScreen(
     // Opening lyrics/queue, and rotating into or out of landscape, therefore
     // reuse the same tiny pre-blurred bitmap instead of running a screen-sized
     // effect.
-    val ambient = rememberAutoMixAmbient(coverEntry, remoteArt, artworkGate)
-    val ambientBlurUrl = remoteArt ?: ambient.incoming?.resolvedUrl
-    val blurSeed = ambient.incoming?.blur
-    val blurSnapKey = rememberAmbientSnapKey(ambient.snapKey(blurSeed != null))
     val fullArtworkBlurImage = rememberFullArtworkBlurImage(
-        imageUrl = ambientBlurUrl,
+        imageUrl = remoteArt,
         artPx = ART_PX,
-        seed = blurSeed,
-        currentSelectionOnly = ambient.direct != null,
         prepare = playerTheme == PlayerTheme.SIMPLE || landscape || tabletArtworkBackdrop ||
             lyricsOpen || queueOpen || playerPrewarmStage >= 1,
     )
-    val blurMix = ambient.mixFor(blurSeed != null)
-    val heldBlurAvailable = remember(blurMix) {
-        blurMix != null && (cachedFullArtworkBlur(blurMix.outgoingUrl) != null ||
-            (coverEntry == blurMix.outgoing && fullArtworkBlurImage != null))
-    }
-    val blurAvailable = if (blurMix != null) heldBlurAvailable else
-        ambient.direct != null || blurSeed != null || fullArtworkBlurImage != null
-    // One movable Image node, not two backdrop call sites. Compose carries it
-    // between the portrait and landscape players; only the cached bitmap
-    // changes when the artwork preparation above completes for another song.
-    val currentFullArtworkBlurImage = rememberUpdatedState(
-        blurSeed ?: (if (ambient.cancelled) cachedFullArtworkBlur(ambientBlurUrl) else null) ?: fullArtworkBlurImage,
-    )
-    val currentBlurMix = rememberUpdatedState(blurMix)
-    val currentBlurSnapKey = rememberUpdatedState(blurSnapKey)
-    val currentBlurIsOutgoing = rememberUpdatedState(coverEntry == blurMix?.outgoing)
-    val directBlur = rememberUpdatedState(ambient.direct != null)
+    val blurAvailable = fullArtworkBlurImage != null
+    val currentFullArtworkBlurImage = rememberUpdatedState(fullArtworkBlurImage)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
-            key(currentBlurSnapKey.value) {
-                FullArtworkBlurBackdrop(
-                    currentFullArtworkBlurImage.value, backdropModifier,
-                    currentBlurMix.value, currentBlurIsOutgoing.value,
-                    immediate = directBlur.value,
-                )
-            }
+            FullArtworkBlurBackdrop(currentFullArtworkBlurImage.value, backdropModifier)
         }
     }
 
@@ -2233,44 +2117,6 @@ fun NowPlayingScreen(
     // The moves the still is for. Not the drawers and popups, under which the
     // clip pauses but nothing moves.
     val stillMoving = collapseStarted || dockMoving || lyricsOpen || queueOpen || queueDragging
-    val queueArtworkMoving by remember { derivedStateOf { queueSlide.floatValue > 0f } }
-    val gestureArtwork = dockMoving || (!lyricsOpen && (queueDragging || queueOpen || queueArtworkMoving))
-    val gesturePair = pair?.takeIf { it.usesGestureSleeve(gestureArtwork) }
-
-    fun captureStandby(clip: CanvasArtwork): Boolean {
-        val tracks = pair ?: return false
-        return gestureArtwork && !collapseDone && tracks.incomingClip?.url == clip.url &&
-            tracks.incomingReady && tracks.gestureIncoming == null
-    }
-
-    fun retainGestureStill(clip: CanvasArtwork, standby: Boolean, image: ImageBitmap?, position: Long) {
-        val tracks = pair ?: return
-        if (image == null || canvasPair.visual !== tracks) return
-        val still = CanvasStill(clip.url, image, position)
-        if (standby) {
-            if (tracks.incomingClip?.url == clip.url && tracks.incomingReady) tracks.gestureIncoming = still
-        } else if (tracks.pinnedClip?.url == clip.url) {
-            tracks.gestureOutgoing = still
-        }
-    }
-
-    // In-place promotion keeps the existing decoder. If the gesture is still
-    // held, hand its last frame to the ordinary current-clip still path.
-    SideEffect {
-        val captured = promotedCanvas?.gestureIncoming ?: return@SideEffect
-        if (gestureArtwork && captured.url == stillUrl) {
-            CanvasStills.current = captured
-            CanvasStills.fresh = true
-        }
-        promotedCanvas.gestureIncoming = null
-    }
-    // The hero TextureView sits behind the control/sleeve subtree. Move only the
-    // frozen still pixels below that host; the live slot stays where it will be promoted.
-    val staticHeroUnderlay = autoMixFrames?.takeIf { frames ->
-        pair?.liveIncoming == true && pair.pinnedClip == null && frames.generation == pair.generation &&
-            !canvasRetiring && !stillMoving && !overlayOpen.value &&
-            (if (heroMode) heroHeight > 0.dp else incomingFullWindow && !expandedSquare.isEmpty)
-    }?.base
     // Whether the still is on screen in the clip's place: while it moves, and
     // until the clip has painted the same frame again.
     fun stillTakesOver(): Boolean = still() != null && CanvasStills.fresh &&
@@ -2307,11 +2153,7 @@ fun NowPlayingScreen(
     }
     fun stillBottomPx(): Float = clipStillBottomPx().takeIf { it > 0f } ?: portraitCoverBottomPx()
     // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
-    // An AutoMix still over a live clip keeps the banner's own height, which the
-    // clip's reveal is cut to; over a still cover it keeps the 3:4 frame.
-    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) {
-        if (heroClipMounted == null) portraitCoverBottomPx() else 0f
-    } else stillBottomPx()
+    fun sleeveStillBottomPx(): Float = stillBottomPx()
     fun stillFadeFraction(): Float {
         val bottom = sleeveStillBottomPx()
         if (bottom <= 0f) return HERO_FADE_FRACTION
@@ -2409,7 +2251,6 @@ fun NowPlayingScreen(
     ) {
         if (videoFullscreen) {
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
-            val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
                 FullscreenVideoPlayer(
                     song = song,
@@ -2424,10 +2265,6 @@ fun NowPlayingScreen(
                             shown = shown,
                             durationMs = durationMs,
                             loading = versionAligning || audioVersionSwitching,
-                            mixing = mixing && !scrub.scrubbing,
-                            transitionWindow = transitionWindow
-                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
                         ) {
@@ -2467,7 +2304,6 @@ fun NowPlayingScreen(
                 label = "landscapeArtworkScale",
             )
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
-            val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             val panelOpen = lyricsOpen || queueOpen
             // The full-screen cover setting, sideways: the sleeve runs edge to
             // edge down the left half of the window and feathers into the
@@ -2489,7 +2325,7 @@ fun NowPlayingScreen(
             // Sideways the clip keeps playing beside the lyrics and the queue, so
             // while there is one the mesh it drives stays under them too, rather
             // than the still cover's blur standing in for it.
-            val landscapeClipLive = canvas != null && canvasRendered && canvasOwnsAmbient
+            val landscapeClipLive = canvas != null && canvasRendered
             val landscapeBlurAlpha by animateFloatAsState(
                 targetValue = when {
                     !landscapeThemedBackdrop -> 1f
@@ -2590,21 +2426,19 @@ fun NowPlayingScreen(
                                 val queueFrost = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier
                                 if (landscapeLegacyBackdrop) {
                                     LegacyMeshBackdrop(
-                                        ambient = ambient,
                                         entry = coverEntry,
                                         imageUrl = remoteArt,
-                                        canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                                        canvasFrame = { canvasFrame },
                                         canvasKey = ambientCanvasKey,
                                         trackKey = song.videoId,
                                         modifier = Modifier.fillMaxSize().then(queueFrost),
                                     )
                                 } else {
                                     PlayerMeshBackdrop(
-                                        ambient = ambient,
                                         entry = coverEntry,
                                         trackKey = song.videoId,
                                         imageUrl = remoteArt,
-                                        canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                                        canvasFrame = { canvasFrame },
                                         canvasKey = ambientCanvasKey,
                                         modifier = Modifier.fillMaxSize().then(queueFrost),
                                         seamTarget = { 0.dp },
@@ -2622,16 +2456,11 @@ fun NowPlayingScreen(
                     artwork = { artworkModifier, overlayPadding ->
                         LandscapeArtwork(
                             art = art,
-                            autoMixFrames = autoMixFrames,
                             artLoaded = coverLoaded(),
                             canvas = canvas,
-                            canvasPair = pair,
                             canvasRendered = canvasRendered,
                             isPlaying = isPlaying,
                             onCanvasRenderedChange = { canvasSurfaceRendered = it },
-                            hideCanvas = staticCanvasMix,
-                            hiddenCanvasAlpha = { if (canvasRetiring) retiringCanvasAlpha() else 0f },
-                            freezeCanvas = freezeOutgoingCanvas,
                             transitionAlpha = dockFade,
                             transitionStill = { still()?.image },
                             transitionStillVisible = { dockMoving && stillTakesOver() },
@@ -2649,11 +2478,11 @@ fun NowPlayingScreen(
                             clipEndFade = if (landscapeFullBleed) HERO_FADE_FRACTION else 0f,
                             // The mesh's frames, off the sleeve's clip: the sleeve
                             // is the only clip on screen here.
-                            frameCapturePx = if (landscapeThemedBackdrop && canvasOwnsAmbient) meshCapturePx else 0,
+                            frameCapturePx = if (landscapeThemedBackdrop) meshCapturePx else 0,
                             refreshFrameEveryMs = meshRefreshMs.takeIf {
-                                landscapeThemedBackdrop && canvasOwnsAmbient && !dockMoving
+                                landscapeThemedBackdrop && !dockMoving
                             },
-                            onFrameCaptured = { if (landscapeThemedBackdrop && canvasOwnsAmbient) canvasFrame = it },
+                            onFrameCaptured = { if (landscapeThemedBackdrop) canvasFrame = it },
                             modifier = artworkModifier
                                 .then(
                                     if (dock != null) {
@@ -2851,10 +2680,6 @@ fun NowPlayingScreen(
                                     shown = shown,
                                     durationMs = durationMs,
                                     loading = versionAligning || audioVersionSwitching,
-                                    mixing = mixing && !scrub.scrubbing,
-                                    transitionWindow = transitionWindow
-                                        ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                        ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
                                 ) {
@@ -2915,10 +2740,10 @@ fun NowPlayingScreen(
                                 )
                             },
                             romanizationToggle = {
-                                LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = true)
+                                LyricsToggles(lyricsTranslation, lyrics, left = true)
                             },
                             translationToggle = {
-                                LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = false)
+                                LyricsToggles(lyricsTranslation, lyrics, left = false)
                             },
                         ) { panelModifier ->
                             LyricsTranslationMotion(
@@ -3039,10 +2864,9 @@ fun NowPlayingScreen(
                         // the artwork simply sits on top of them. Keyed on the track, so
                         // they drift when the player opens and on every skip, then rest.
                         LegacyMeshBackdrop(
-                            ambient = ambient,
                             entry = coverEntry,
                             imageUrl = remoteArt,
-                            canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                            canvasFrame = { canvasFrame },
                             canvasKey = ambientCanvasKey,
                             trackKey = song.videoId,
                             modifier = Modifier
@@ -3061,11 +2885,10 @@ fun NowPlayingScreen(
                         // Stays mounted under a full-screen Spotify Canvas, undrawn, for
                         // a panel opening over it to find ready.
                         PlayerMeshBackdrop(
-                            ambient = ambient,
                             entry = coverEntry,
                             trackKey = song.videoId,
                             imageUrl = remoteArt,
-                            canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
+                            canvasFrame = { canvasFrame },
                             canvasKey = ambientCanvasKey,
                             modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
                             seamTarget = {
@@ -3094,38 +2917,9 @@ fun NowPlayingScreen(
 
                 // Mount once, behind the controls. A known portrait aspect changes the
                 // invisible view to full-player bounds before its first frame is shown.
-                if ((heroMode && heroHeight > 0.dp) || incomingFullWindow || clipFullscreen) {
-                    val standbyClip = pair?.incomingClip?.takeIf { !(lyricsOpen || queueOpen) || !collapseDone }
-                    val matchedLiveHero = pair?.liveOutgoing == true && pair.liveIncoming &&
-                        sharesHeroRevealFootprint(clipFullscreen, incomingFullWindow, canvasAspect, pair.incomingAspect)
-                    if (staticHeroUnderlay != null && pair != null) {
-                        val frame = if (heroMode) Modifier.fillMaxWidth().height(heroHeight) else Modifier.layout { measurable, constraints ->
-                            val rect = expandedSquare
-                            val placeable = measurable.measure(Constraints.fixed(rect.width.roundToInt(), rect.height.roundToInt()))
-                            layout(constraints.maxWidth, 0) { placeable.place(rect.left.roundToInt(), rect.top.roundToInt()) }
-                        }
-                        DecodedCover(
-                            staticHeroUnderlay,
-                            frame
-                                .graphicsLayer {
-                                    alpha = outgoingArtworkTailAlpha(pair.standbyOpacity())
-                                    if (heroMode) {
-                                        compositingStrategy = CompositingStrategy.Offscreen
-                                    } else {
-                                        scaleX = artScale
-                                        scaleY = artScale
-                                        translationX = swipeSettle.value
-                                        shadowElevation = 10.dp.toPx()
-                                        shape = TileShape
-                                        clip = true
-                                    }
-                                }
-                                .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { HERO_FADE_FRACTION }) else Modifier)
-                                .hazeSource(playerHaze),
-                        )
-                    }
-                    CanvasPresentationHost(heroClipMounted, standbyClip) { clip, standby ->
-                        val stillStart = remember(clip.url) { if (standby) null else stillAtMount() }
+                if ((heroMode && heroHeight > 0.dp) || clipFullscreen) {
+                    CanvasPresentationHost(heroClipMounted) { clip ->
+                        val stillStart = remember(clip.url) { stillAtMount() }
                         var slotAspect by remember { mutableFloatStateOf(0f) }
                         val fullscreen = fullCanvasWindow && clip.source == CanvasSource.SPOTIFY
                         val portrait = !fullscreen && slotAspect > 0f && slotAspect < 1f
@@ -3147,8 +2941,7 @@ fun NowPlayingScreen(
                             // full-screen Spotify Canvas, though: that is the whole
                             // screen, and keeps playing under them, blurred live.
                             pausedForTransition = lyricsOpen || queueOpen || queueDragging ||
-                                collapseStarted || dockMoving || (overlayOpen.value && !fullscreen) ||
-                                (standby && pair?.started != true) || (!standby && freezeOutgoingCanvas),
+                                collapseStarted || dockMoving || (overlayOpen.value && !fullscreen),
                             // Spotify's 9:16 Canvas is the phone background, so it
                             // covers every edge. Other providers retain the contained
                             // portrait treatment introduced for motion cover art.
@@ -3160,7 +2953,7 @@ fun NowPlayingScreen(
                             alignPortraitTop = portrait,
                             onAspectRatioChanged = {
                                 slotAspect = it
-                                if (standby) pair?.incomingAspect = it else canvasAspect = it
+                                canvasAspect = it
                             },
                             portraitRevealBounds = playerBounds,
                             // Gone by the half, where [heroClip] lets it go — and the
@@ -3173,67 +2966,27 @@ fun NowPlayingScreen(
                             //
                             // Out of sight altogether while its still stands in for it.
                             presentationAlpha = {
-                                if (gesturePair != null || stillTakesOver()) 0f
-                                else if (standby) clipTransitionAlpha()
-                                else if (staticCanvasMix) {
-                                    if (clip.url == retiringCanvas?.url) retiringCanvasAlpha() * clipTransitionAlpha() else 0f
-                                }
-                                else if (matchedLiveHero && !pair.sharesClip && !fullscreen) {
-                                    // A shared, translucent bottom edge would otherwise show
-                                    // the outgoing clip until the exact promotion frame.
-                                    outgoingArtworkTailAlpha(pair.reveal()) * clipTransitionAlpha()
-                                }
-                                else if (pair?.liveOutgoing == true && !pair.liveIncoming && autoMixFrames?.incoming != null && !stillMoving) {
-                                    outgoingArtworkTailAlpha(pair.reveal()) * clipTransitionAlpha()
-                                }
-                                else if (pair != null && !pair.sharesClip && (portrait || fullscreen) &&
-                                    pair.incomingClip?.source != CanvasSource.SPOTIFY &&
-                                    (pair.liveIncoming || autoMixFrames?.incoming != null)
-                                ) (1f - pair.reveal()) * clipTransitionAlpha()
-                                else clipTransitionAlpha()
+                                if (stillTakesOver()) 0f else clipTransitionAlpha()
                             },
                             // A full-screen Spotify Canvas holds its frame for a beat
                             // once the player has come all the way up, rather than
                             // setting off with the end of the movement.
-                            resumeDelayMs = if (!standby && fullscreen) SPOTIFY_CANVAS_RESUME_DELAY_MS else 0L,
+                            resumeDelayMs = if (fullscreen) SPOTIFY_CANVAS_RESUME_DELAY_MS else 0L,
                             startPositionMs = stillStart?.positionMs ?: 0L,
-                            revealInstantly = standby || stillStart != null,
-                            captureStill = if (standby) captureStandby(clip) else
-                                !staticCanvasMix && stillMoving && (!fullscreen || (gesturePair != null && gesturePair.gestureOutgoing == null)),
-                            onStillCaptured = { image, position ->
-                                if (standby || fullscreen) retainGestureStill(clip, standby, image, position)
-                                else onStillCaptured(image, position)
-                            },
-                            onResumed = {
-                                if (standby) pair?.gestureIncoming = null
-                                else if (fullscreen) pair?.gestureOutgoing = null
-                                else onClipResumed()
-                            },
-                            onRenderedChanged = {
-                                if (standby) pair?.reportIncoming(it) else {
-                                    canvasSurfaceRendered = it
-                                    pair?.reportOutgoing(it)
-                                }
-                            },
+                            revealInstantly = stillStart != null,
+                            captureStill = stillMoving && !fullscreen,
+                            onStillCaptured = onStillCaptured,
+                            onResumed = onClipResumed,
+                            onRenderedChanged = { canvasSurfaceRendered = it },
                             nowPlaying = true,
-                            organicReveal = if (standby) {
-                                pair?.standbyReveal(staticHeroUnderlay != null || (matchedLiveHero && !stillMoving))
-                            } else if (fullBleedArt && heroIncomingStill != null && !stillMoving && gesturePair == null) {
-                                pair?.outgoingStillBannerReveal(
-                                    autoMixFrames,
-                                    IntSize(playerBounds.width, with(density) { heroHeight.roundToPx() }),
-                                    HERO_FADE_FRACTION,
-                                    clipTransitionAlpha,
-                                )
-                            } else null,
                             // Frames only for a mesh that will use them.
-                            frameCapturePx = if (!standby && canvasOwnsAmbient && tintsOffClip && !fullscreen && !tabletArtworkBackdrop) {
+                            frameCapturePx = if (tintsOffClip && !fullscreen && !tabletArtworkBackdrop) {
                                 meshCapturePx
                             } else {
                                 0
                             },
                             onFrameCaptured = {
-                                if (!standby && canvasOwnsAmbient && !fullscreen && !tabletArtworkBackdrop &&
+                                if (!fullscreen && !tabletArtworkBackdrop &&
                                     !lyricsOpen && !queueOpen && !queueDragging
                                 ) canvasFrame = it
                             },
@@ -3241,14 +2994,14 @@ fun NowPlayingScreen(
                             // Keeping this null also removes the old three-second GPU
                             // readback cadence from this provider alone.
                             refreshFrameEveryMs = if (
-                                standby || !canvasOwnsAmbient || fullscreen || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
+                                fullscreen || tabletArtworkBackdrop || lyricsOpen || queueOpen ||
                                 queueDragging || dockMoving
                             ) {
                                 null
                             } else {
                                 meshRefreshMs
                             },
-                            onCoverChanged = { if (!standby) canvasCover.floatValue = it },
+                            onCoverChanged = { canvasCover.floatValue = it },
                             bottomFade = when {
                                 fullscreen -> 0f
                                 portrait -> clipFadeFraction(bottom)
@@ -3410,7 +3163,7 @@ fun NowPlayingScreen(
                         // the compact metadata row consume their own taps first; empty
                         // video above or below them toggles the lower deck either way.
                         .toggleSpotifyCanvasControlsOnTap(
-                            enabled = spotifyCanvasPresentation && !mixing,
+                            enabled = spotifyCanvasPresentation,
                             onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
                         )
                         .then(skipSwipeGesture),
@@ -3825,7 +3578,7 @@ fun NowPlayingScreen(
                         // card. Zero until there is a banner to be, which is to say
                         // until [heroHeight] and the player's width have been measured.
                         fun bannerShare(): Float = if (heroHeight > 0.dp && playerBounds.width > 0) {
-                            autoMixStaticSleeveShare(fullBleedArt, heroT.value, heroIncomingStill != null)
+                            heroT.value
                         } else 0f
                         // How much of the banner is on screen: its share, given up as
                         // the sleeve collapses — the same movement as the collapse
@@ -4009,12 +3762,7 @@ fun NowPlayingScreen(
                                     // again by the time it unmounts.
                                     // Whole while the clip's still is standing in for it.
                                     alpha = (
-                                        if (gesturePair != null || stillTakesOver()) 1f
-                                        else if (canvasRetiring) canvasRetire.value
-                                        else if (staticHeroUnderlay != null) 0f
-                                        else if (heroMode && pair?.liveOutgoing == true) 1f
-                                        else if ((heroMode || incomingFullWindow) && pair?.liveIncoming == true) 1f - pair.standbyOpacity()
-                                        else if (staticCanvasMix) 1f
+                                        if (stillTakesOver()) 1f
                                         else if (heroClip != null) 1f - canvasCover.floatValue
                                         else 1f
                                         ) *
@@ -4111,17 +3859,14 @@ fun NowPlayingScreen(
                                         clip = share > 0f
                                     }
                                     .drawWithContent {
-                                        // A live hero is behind this sleeve. AutoMix makes the
-                                        // sleeve visible again for the incoming still, not its
-                                        // square empty-state tile over the outgoing video.
-                                        if (!heroMode || pair?.liveOutgoing != true || stillTakesOver() || gesturePair != null) {
+                                        if (!heroMode || stillTakesOver()) {
                                             drawRect(Color.Black.copy(alpha = 0.18f))
                                             drawContent()
                                         }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (!coverLoaded() && (!canvasRendered || gesturePair != null)) {
+                                if (!coverLoaded() && !canvasRendered) {
                                     Icon(
                                         imageVector = BitChordIcons.MusicNote,
                                         contentDescription = null,
@@ -4136,31 +3881,8 @@ fun NowPlayingScreen(
                                     )
                                 }
                             }
-                            if (gesturePair != null) {
-                                AutoMixGestureCover(art, autoMixFrames, gesturePair) {
-                                    gesturePair.gestureOutgoing?.image ?: still()?.takeIf { CanvasStills.fresh }?.image
-                                }
-                            } else if (heroIncomingStill != null && pair != null) {
-                                AutoMixIncomingStill(
-                                    heroIncomingStill, pair::reveal, pair.generation, polish = !stillMoving,
-                                )
-                            } else AutoMixPlayerCover(
-                                // Decode at the sleeve's *expanded* size, always.
-                                // Coil otherwise sizes the decode to however large
-                                // this is when the request goes out — and changing
-                                // track from the queue does that while the sleeve is
-                                // collapsed to a thumbnail, leaving a thumbnail-sized
-                                // bitmap to be blown back up when the queue closes.
-                                // Skipping tracks with the transport keeps it sharp
-                                // only because the sleeve happens to be full size at
-                                // that moment.
-                                //
-                                // Asked for at the source's own size rather than the
-                                // sleeve's: the banner is taller than the card is
-                                // wide, and the one bitmap has to serve both shapes
-                                // with nothing to upscale between them.
+                            PlayerCover(
                                 art = art,
-                                frames = autoMixFrames.baseUnderCanvas(pair),
                                 // TextureView-backed canvas frames can arrive
                                 // before Coil has decoded the sleeve. Alpha alone
                                 // doesn't hide this layer for that window: a
@@ -4178,11 +3900,6 @@ fun NowPlayingScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .drawWithContent {
-                                        if (heroMode && pair?.liveOutgoing == true && !stillTakesOver()) return@drawWithContent
-                                        if (staticCanvasMix) {
-                                            drawContent()
-                                            return@drawWithContent
-                                        }
                                         val frame = still()
                                         if (frame == null) {
                                             if (coverLoaded() || !canvasRendered) drawContent()
@@ -4207,61 +3924,40 @@ fun NowPlayingScreen(
                             // inside the same clip as the still art, taking the
                             // sleeve's corners, shadow and paused shrink for free.
                             if (!heroMode) {
-                                // Keep the standby in its original slot while the queue moves.
-                                // Do not remount an outgoing decoder past the ordinary cutoff.
-                                WhileShown({ !collapsePastHalf || (gestureArtwork && !collapseDone && pair?.incomingClip != null) }) {
-                                    CanvasPresentationHost(canvas.takeUnless { collapsePastHalf }, pair?.incomingClip.takeUnless { incomingFullWindow }) { clip, standby ->
-                                        val stillStart = remember(clip.url) { if (standby) null else stillAtMount() }
+                                WhileShown({ !collapsePastHalf }) {
+                                    CanvasPresentationHost(canvas.takeUnless { collapsePastHalf }) { clip ->
+                                        val stillStart = remember(clip.url) { stillAtMount() }
                                         CanvasArtworkPlayer(
                                             canvas = clip,
                                             isPlaying = isPlaying,
                                             // Pause as soon as the panels ask for the collapse.
                                             pausedForTransition = lyricsOpen || queueOpen || queueDragging ||
-                                                collapseStarted || dockMoving || overlayOpen.value ||
-                                                (standby && pair?.started != true) || (!standby && freezeOutgoingCanvas),
+                                                collapseStarted || dockMoving || overlayOpen.value,
                                             presentationAlpha = {
-                                                if (gesturePair != null || stillTakesOver()) 0f
-                                                else if (standby) 1f
-                                                else if (staticCanvasMix) {
-                                                    if (clip.url == retiringCanvas?.url) retiringCanvasAlpha() else 0f
-                                                }
-                                                else if (incomingFullWindow) 1f - pair.standbyOpacity()
+                                                if (stillTakesOver()) 0f
                                                 else if (clip.source == CanvasSource.APPLE && coverLoaded()) clipTransitionAlpha()
                                                 else 1f
                                             },
                                             startPositionMs = stillStart?.positionMs ?: 0L,
-                                            revealInstantly = standby || stillStart != null,
-                                            captureStill = if (standby) captureStandby(clip) else !staticCanvasMix && stillMoving,
-                                            onStillCaptured = { image, position ->
-                                                if (standby) retainGestureStill(clip, true, image, position)
-                                                else onStillCaptured(image, position)
-                                            },
-                                            onResumed = { if (standby) pair?.gestureIncoming = null else onClipResumed() },
-                                            onRenderedChanged = {
-                                                if (standby) pair?.reportIncoming(it) else {
-                                                    canvasSurfaceRendered = it
-                                                    pair?.reportOutgoing(it)
-                                                }
-                                            },
+                                            revealInstantly = stillStart != null,
+                                            captureStill = stillMoving,
+                                            onStillCaptured = onStillCaptured,
+                                            onResumed = onClipResumed,
+                                            onRenderedChanged = { canvasSurfaceRendered = it },
                                             nowPlaying = true,
-                                            organicReveal = if (standby) pair?.standbyReveal(!stillMoving) else null,
-                                            frameCapturePx = if (!standby && canvasOwnsAmbient && tintsOffClip && !tabletArtworkBackdrop) {
+                                            frameCapturePx = if (tintsOffClip && !tabletArtworkBackdrop) {
                                                 meshCapturePx
                                             } else 0,
                                             onFrameCaptured = {
-                                                if (!standby && canvasOwnsAmbient && !tabletArtworkBackdrop && !lyricsOpen && !queueOpen) {
+                                                if (!tabletArtworkBackdrop && !lyricsOpen && !queueOpen) {
                                                     canvasFrame = it
                                                 }
                                             },
                                             refreshFrameEveryMs = if (
-                                                standby || !canvasOwnsAmbient || tabletArtworkBackdrop || lyricsOpen || queueOpen || dockMoving
+                                                tabletArtworkBackdrop || lyricsOpen || queueOpen || dockMoving
                                             ) null else meshRefreshMs,
                                             modifier = Modifier.fillMaxSize(),
                                         )
-                                    }
-                                    val incoming = autoMixFrames?.incoming
-                                    if (gesturePair == null && incoming != null && pair?.liveOutgoing == true && !pair.liveIncoming) {
-                                        AutoMixIncomingStill(incoming, pair::reveal, pair.generation)
                                     }
                                 }
                             }
@@ -4681,7 +4377,7 @@ fun NowPlayingScreen(
                                     // Not tappable on the way out: a disc at 20%
                                     // opacity is on its way to gone, not a target.
                                     LyricsToggles(
-                                        lyricsTranslation, lyrics, karaokeFeature, left = true,
+                                        lyricsTranslation, lyrics, left = true,
                                         enabled = translateShown,
                                     )
                                 }
@@ -4691,8 +4387,8 @@ fun NowPlayingScreen(
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
                                     LyricsToggles(
-                                        lyricsTranslation, lyrics, karaokeFeature, left = false,
-                                        enabled = translateShown, onKaraokeTouch = { lyricsControlsTouches++ },
+                                        lyricsTranslation, lyrics, left = false,
+                                        enabled = translateShown,
                                     )
                                 }
                             }
@@ -4812,7 +4508,7 @@ fun NowPlayingScreen(
                         visible = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || (queueControlsOpen && !queueSelection.active)) &&
-                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen),
                         reveal = playerDeckReveal,
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
@@ -4902,19 +4598,10 @@ fun NowPlayingScreen(
                         )
                     }
                     }
-                    val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
-                    PlayerScrubber(
+                            PlayerScrubber(
                         shown = shown,
                         durationMs = durationMs,
                         loading = versionSwitching,
-                        mixing = mixing && !scrub.scrubbing,
-                        // Hidden while scrubbing: the planner is still describing
-                        // where the transition *would* be, and a marker sitting under
-                        // a finger that is moving the playhead invites reading it as
-                        // a drag target.
-                        transitionWindow = transitionWindow
-                            ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                            ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
                     ) {
@@ -4940,7 +4627,7 @@ fun NowPlayingScreen(
                             animationsActive = !lyricPicker.picking &&
                                 (!lyricsOpen || lyricsControlsOpen) &&
                                 (!queueOpen || queueControlsOpen) &&
-                                (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                                (!spotifyCanvasPresentation || spotifyCanvasControlsOpen),
                         )
                     }
                     if (!hideVolumeBar) {

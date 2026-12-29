@@ -70,7 +70,6 @@ fun LyricsSidePanel(
         loadingText = lyricsLoadingText,
         haptics = haptics,
     )
-    val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
     // The provider drawer frosts this column, not the page beside it.
     val haze = remember { HazeState() }
     var showLyricsProviders by remember { mutableStateOf(false) }
@@ -87,10 +86,10 @@ fun LyricsSidePanel(
                 status = lyricsTranslation.status,
                 onStatusClick = { showLyricsProviders = true },
                 romanizationToggle = {
-                    LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = true)
+                    LyricsToggles(lyricsTranslation, lyrics, left = true)
                 },
                 translationToggle = {
-                    LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = false)
+                    LyricsToggles(lyricsTranslation, lyrics, left = false)
                 },
             ) { panelModifier ->
                 LyricsTranslationMotion(
@@ -155,4 +154,33 @@ fun QueueSidePanel(
         onClear = onClear,
         modifier = modifier,
     )
+}
+
+/**
+ * The lyrics view's buttons, one side at a time: romanization on the left,
+ * translation on the right.
+ */
+@Composable
+internal fun LyricsToggles(
+    translation: LyricsTranslationUi,
+    lyrics: List<LyricLine>?,
+    left: Boolean,
+    enabled: Boolean = true,
+) {
+    val hasLyrics = enabled && !lyrics.isNullOrEmpty()
+    if (left) {
+        RomanizationToggleButton(
+            state = translation.romanizationState,
+            showingRomanization = translation.showingRomanization,
+            enabled = hasLyrics,
+            onClick = translation.toggleRomanization,
+        )
+    } else {
+        TranslationToggleButton(
+            state = translation.translationState,
+            showingTranslation = translation.showingTranslation,
+            enabled = hasLyrics,
+            onClick = translation.toggleTranslation,
+        )
+    }
 }
