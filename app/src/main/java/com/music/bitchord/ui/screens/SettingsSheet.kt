@@ -2226,6 +2226,9 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
             LanguagesCard()
         }
+        // Room for the last rows to scroll up out of the cylinder zone
+        // into the flat part of the wheel effect.
+        Spacer(Modifier.height(160.dp))
     }
 
     // Everything in the Cached songs folder goes with it, so say so first.
@@ -2887,12 +2890,14 @@ internal fun SettingsGroup(
             text = header.uppercase(Locale.ROOT),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET,
-                top = 26.dp,
-                bottom = 8.dp,
-            ),
+            modifier = Modifier
+                .settingsWheel()
+                .padding(
+                    start = GROUP_INSET + 4.dp,
+                    end = GROUP_INSET,
+                    top = 26.dp,
+                    bottom = 8.dp,
+                ),
         )
     } else {
         Spacer(Modifier.height(topSpacing))
@@ -2911,11 +2916,13 @@ internal fun SettingsGroup(
             text = footer,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET + 4.dp,
-                top = 8.dp,
-            ),
+            modifier = Modifier
+                .settingsWheel()
+                .padding(
+                    start = GROUP_INSET + 4.dp,
+                    end = GROUP_INSET + 4.dp,
+                    top = 8.dp,
+                ),
         )
     }
 }
@@ -2982,6 +2989,7 @@ internal fun SettingsRow(
 ) {
     Row(
         modifier = Modifier
+            .settingsWheel()
             .fillMaxWidth()
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
@@ -3079,6 +3087,7 @@ internal fun SettingsSubRow(
 ) {
     Row(
         modifier = Modifier
+            .settingsWheel()
             .fillMaxWidth()
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .alpha(if (enabled) 1f else 0.45f)
@@ -3422,7 +3431,7 @@ fun SettingsChoicePage(
                 }
             }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(192.dp))
     }
 }
 
@@ -3458,6 +3467,7 @@ internal fun <T> ChoiceGroup(
             val available = enabled(option)
             Row(
                 modifier = Modifier
+                    .settingsWheel()
                     .fillMaxWidth()
                     .clickable(enabled = available) {
                         if (HapticsSettings.enabled) {
