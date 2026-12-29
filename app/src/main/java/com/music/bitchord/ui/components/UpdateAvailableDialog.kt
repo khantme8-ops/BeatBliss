@@ -83,6 +83,8 @@ private val NOTES_MAX_HEIGHT = 220.dp
 fun UpdateAvailableDialog(
     version: String,
     notes: String?,
+    /** The APK's download size in bytes, as GitHub published it, or null. */
+    apkSize: Long? = null,
     hazeState: HazeState,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
@@ -156,7 +158,7 @@ fun UpdateAvailableDialog(
                         is AppUpdateChecker.DownloadState.Failed ->
                             stringResource(R.string.update_failed_body, version)
                         else ->
-                            stringResource(R.string.update_available_body, version)
+                            stringResource(R.string.update_available_body)
                     },
                     modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -201,11 +203,27 @@ fun UpdateAvailableDialog(
                     )
                 }
 
-                // The release's own notes, rendered as Markdown rather than
-                // dumped as raw text — GitHub release bodies lean on headings,
-                // bullet lists and bold for the changelog, and those are the
-                // whole point of reading this before installing.
-                if (!notes.isNullOrBlank()) {
+                // Fixed update format, same order every release:
+                // What's new summary, then Update size, then Update
+                // version. The release body already carries that format,
+                // so its own heading and size/version lines are stripped
+                // here and re-shown once below from live values (the
+                // asset size GitHub published, this dialog's version)
+                // rather than duplicated.
+                val summaryNotes = remember(notes) {
+                    notes?.lineSequence()
+                        ?.filterNot { line ->
+                            val trimmed = line.trim()
+                            trimmed.startsWith("#") ||
+                                trimmed.startsWith("Update size:") ||
+                                trimmed.startsWith("Update version:") ||
+                                trimmed.startsWith("Most phones:")
+                        }
+                        ?.joinToString("\n")
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                }
+                if (summaryNotes != null) {
                     AlertRule(modifier = Modifier.padding(top = 12.dp))
                     Text(
                         text = stringResource(R.string.whats_new),
@@ -232,11 +250,37 @@ fun UpdateAvailableDialog(
                         // default regardless of theme.
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             RichText(style = RichTextStyle.Default) {
-                                Markdown(notes)
+                                Markdown(summaryNotes)
                             }
                         }
                     }
                 }
+
+                if (apkSize != null && apkSize > 0) {
+                    Text(
+                        text = stringResource(
+                            R.string.update_download_size,
+                            (apkSize / (1024.0 * 1024.0)).let { mb ->
+                                if (mb >= 100) "%.0f".format(mb) else "%.1f".format(mb)
+                            },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Start,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.update_version, version),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (apkSize != null && apkSize > 0) 2.dp else 12.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Start,
+                )
             }
 
             AlertRule()

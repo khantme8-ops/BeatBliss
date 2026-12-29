@@ -527,7 +527,7 @@ class MainActivity : AppCompatActivity() {
                     // never held up; the overlay simply fades away.
                     var showLoading by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) {
-                        delay(1600)
+                        delay(1300)
                         showLoading = false
                     }
                     AnimatedVisibility(
@@ -6896,6 +6896,7 @@ private fun UpdateDialogHost(
     UpdateAvailableDialog(
         version = update.version,
         notes = update.notes,
+        apkSize = update.apkSize,
         hazeState = hazeState,
         // A download in progress keeps running behind the closed
         // sheet — only the sheet itself goes away. The top bar's

@@ -220,7 +220,13 @@ fun Modifier.iosMenuPanel(
     }
     return surface
         .clip(IosMenuShape)
-        .border(0.5.dp, rimOverride ?: colors.rim, IosMenuShape)
+        // A liquid glass panel in light theme needs the dark hairline: the
+        // menu's own light rim is too faint to outline clear glass on white.
+        .border(
+            0.5.dp,
+            rimOverride ?: if (liquidGlass && !colors.dark) glassEdgeColor() else colors.rim,
+            IosMenuShape,
+        )
 }
 
 /** The shadow the menu panel casts. */

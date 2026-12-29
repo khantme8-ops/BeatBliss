@@ -59,7 +59,8 @@ import kotlin.coroutines.coroutineContext
  *  - **Seeking.** Everything played is written to disk on the way through, so
  *    seeking back is always a file read. Seeking *forward* past what the
  *    player has buffered is the gap, and it closes once a track is on disk in
- *    full — which is why read-ahead fetches whole tracks rather than openings.
+ *    full — which is why read-ahead fetches the whole next track on an
+ *    unmetered connection, and only its opening on mobile data.
  *  - **Track changes.** The next track needs a stream URL resolved (an
  *    Innertube round trip, plus running YouTube's player JavaScript to
  *    de-obfuscate the `n` parameter) before its first byte can even be asked
@@ -79,8 +80,8 @@ object AudioCache {
     private const val TAG = "BitChord"
 
     /**
-     * The disk budget, straight from [AppSettings] — 512MB by default, roughly
-     * 150 tracks at the highest bitrate offered, adjustable up to 10GB — or
+     * The disk budget, straight from [AppSettings] — 256MB by default,
+     * adjustable up to 10GB — or
      * unlimited — from Settings. Least-recently-used entries are dropped past it, so it's a
      * ceiling rather than something the listener has to manage day to day.
      */
@@ -1390,11 +1391,14 @@ object AudioCache {
     /**
      * Gets the queue ahead of the one playing warmed up, in play order.
      *
-     * The first id gets the full treatment: its opening onto disk first, so
-     * it can start the moment it's reached, then the rest of it, so that
-     * seeking around it is a disk read from the first second it plays. Only
-     * that one track — never the one playing, and never bytes for anything
-     * further out. Media3 locks a cache entry to a single writer and the
+     * The first id gets its opening onto disk first, so it can start the
+     * moment it's reached. The rest of it follows only on an unmetered
+     * connection (see [wholeTrackReadAheadAllowed]): on mobile data the
+     * playing track streams into the cache as usual and the next one keeps
+     * just its [PRELOAD_BYTES] head, rather than spending a whole track's
+     * worth of data — a lossless substitute can run to tens of megabytes —
+     * on a song the listener may skip past. Only that one track — never
+     * the one playing, and never bytes for anything further out. Media3 locks a cache entry to a single writer and the
      * player holds that lock for as long as it is streaming the track — a
      * fetch aimed at the same entry is quietly served from the network and
      * written nowhere, spending the listener's data to cache precisely
@@ -1505,8 +1509,14 @@ object AudioCache {
                         // still filling: that is the one that has to survive a
                         // dropped connection, and two full-track downloads
                         // would split the connection between them. The next
-                        // track still gets its head preload above.
-                        if (!SmartTrackBuffer.holdsBandwidthForCurrentTrack()) fetchWhole(next)
+                        // track still gets its head preload above. And the
+                        // whole of it is read ahead only where data is not
+                        // metered — see [wholeTrackReadAheadAllowed].
+                        if (wholeTrackReadAheadAllowed() &&
+                            !SmartTrackBuffer.holdsBandwidthForCurrentTrack()
+                        ) {
+                            fetchWhole(next)
+                        }
                     }
                 }
                 launch {
@@ -1618,6 +1628,21 @@ object AudioCache {
     }
 
     /**
+     * Whether read-ahead may pull a whole upcoming track, rather than just
+     * its [PRELOAD_BYTES] head.
+     *
+     * Only on a connection known to be unmetered. A metered one is mobile
+     * data (or a hotspot that bills like it), where a whole track the
+     * listener may never reach is data spent on nothing; a null
+     * [AppSettings.meteredConnection] means no active network or not yet
+     * known, and is treated the same way rather than assumed free. The
+     * playing track is unaffected either way: it streams and caches as it
+     * plays, at the quality the listener chose.
+     */
+    private fun wholeTrackReadAheadAllowed(): Boolean =
+        AppSettings.meteredConnection.value == false
+
+    /**
      * Gets the whole of [videoId] onto disk, a range at a time.
      *
      * Progress is measured rather than assumed: a pass that caches nothing
@@ -1642,6 +1667,10 @@ object AudioCache {
                 TrackLog.d(TAG, "$videoId is no longer the read-ahead target; stopping", about = videoId)
                 return
             }
+            // Metered (or unknown) is a decision, not a failure to retry:
+            // the head preload already landed, and the rest streams when
+            // the track is reached.
+            if (!wholeTrackReadAheadAllowed()) return
             if (cacheWholeOnce(videoId)) return
             delay(RETRY_DELAY_MS)
         }
@@ -1658,8 +1687,12 @@ object AudioCache {
             // Checked per chunk, not just once per pass: a track long enough
             // to need several chunks can lose the race partway through one,
             // and a queue change mid-pass is exactly the "the player has it
-            // now" case the guard in [fetchWhole] exists for.
+            // now" case the guard in [fetchWhole] exists for. The metered
+            // check rides along for the same reason: leaving Wi-Fi mid-pass
+            // must stop the whole-track read-ahead, not finish it on mobile
+            // data.
             if (pendingQueue.firstOrNull() != videoId) return false
+            if (!wholeTrackReadAheadAllowed()) return false
             val length = minOf(CHUNK_BYTES, total - position)
             if (cache.getCachedBytes(videoId, position, length) < length) {
                 fetch(videoId, position, length)

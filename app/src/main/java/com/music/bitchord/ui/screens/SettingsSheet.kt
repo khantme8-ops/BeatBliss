@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -2337,33 +2339,39 @@ fun SettingsScreen(
             footer = stringResource(R.string.developer_connect_footer),
         ) {
             // The developer's own places on the web. One list, so adding a
-            // service later (TikTok is planned) is a single line here.
+            // service later is a single line here.
             val developerLinks = listOf(
-                Triple(SfIcons.Groups, "Telegram", "@minkhant2031" to "https://t.me/minkhant2031"),
-                Triple(SfIcons.Extension, "GitHub", "khantme8-ops" to "https://github.com/khantme8-ops"),
-                Triple(
-                    SfIcons.Person,
+                DeveloperLink(R.drawable.ic_telegram, "Telegram", "@minkhant2031", "https://t.me/minkhant2031", tinted = false),
+                DeveloperLink(R.drawable.ic_github, "GitHub", "khantme8-ops", "https://github.com/khantme8-ops", tinted = true),
+                DeveloperLink(
+                    R.drawable.ic_facebook,
                     "Facebook",
-                    "Hein Min Khant" to "https://www.facebook.com/profile.php?id=61558819525323",
-                ),
-                Triple(
-                    SfIcons.Star,
-                    "Portfolio",
-                    "hein-min-khant-portfolio" to
-                        "https://github.com/khantme8-ops/hein-min-khant-portfolio",
+                    "Hein Min Khant",
+                    "https://www.facebook.com/profile.php?id=61558819525323",
+                    tinted = false,
                 ),
             )
-            developerLinks.forEach { (icon, title, subtitleAndUrl) ->
-                val (subtitle, url) = subtitleAndUrl
-                row(title, subtitle, "developer", "connect", "social") {
+            developerLinks.forEach { link ->
+                row(link.title, link.subtitle, "developer", "connect", "social") {
                     SettingsRow(
-                        icon = icon,
-                        title = title,
-                        subtitle = subtitle,
+                        iconContent = {
+                            Image(
+                                painter = painterResource(link.iconRes),
+                                contentDescription = link.title,
+                                colorFilter = if (link.tinted) {
+                                    ColorFilter.tint(MaterialTheme.colorScheme.onBackground)
+                                } else {
+                                    null
+                                },
+                                modifier = Modifier.size(ICON_SIZE),
+                            )
+                        },
+                        title = link.title,
+                        subtitle = link.subtitle,
                         onClick = {
                             runCatching {
                                 context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(link.url)),
                                 )
                             }
                         },
@@ -3459,6 +3467,16 @@ internal fun SegmentedControl(
  * page lists them. Account, Listen Together and Audio quality aren't here:
  * they stay on the main page, where they always were.
  */
+/** One Developer Connect row: a real brand mark, its name, handle and link. */
+private data class DeveloperLink(
+    val iconRes: Int,
+    val title: String,
+    val subtitle: String,
+    val url: String,
+    /** Monochrome marks (GitHub) take the theme ink; coloured ones keep their brand colour. */
+    val tinted: Boolean,
+)
+
 enum class SettingsCategory(@param:StringRes val title: Int) {
     DOWNLOADS(R.string.downloads),
     PLAYBACK(R.string.playback),

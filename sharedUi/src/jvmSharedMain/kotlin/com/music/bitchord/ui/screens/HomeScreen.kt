@@ -412,7 +412,7 @@ private fun List<HomeShelf>.filteredFor(filter: HomeFilter): List<HomeShelf> {
                 HomeFilter.ALBUMS -> item.browseId?.startsWith("MPRE") == true ||
                     item.subtitle.contains("Album", ignoreCase = true) ||
                     item.subtitle.contains("Single", ignoreCase = true) ||
-                    item.subtitle.contains("EP", ignoreCase = true)
+                    Regex("""\bEP\b""", RegexOption.IGNORE_CASE).containsMatchIn(item.subtitle)
                 HomeFilter.ARTISTS -> item.browseId?.startsWith("UC") == true ||
                     item.subtitle.contains("Artist", ignoreCase = true)
             }
@@ -560,11 +560,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
     // picks, Recents), else the lead shelf. Real items only, at most eight.
     val quickGridShelf = if (speedDialGrid) {
         shelves.firstOrNull { isSpeedDialSource(it.title) && it.items.isNotEmpty() }
-            ?: shelves.firstOrNull { it.layout == ShelfLayout.LIST && it.items.isNotEmpty() }
-            ?: shelves.firstOrNull { it.items.size >= 4 }
+            ?: shelves.firstOrNull {
+                it.layout == ShelfLayout.LIST && it.items.isNotEmpty() &&
+                    !it.isRadioShelf() && !it.isArtistsShelf()
+            }
+            ?: shelves.firstOrNull {
+                it.items.size >= 4 && !it.isRadioShelf() && !it.isArtistsShelf()
+            }
     } else {
         null
     }
+    // Fill the grid to eight from the other real shelves when its own shelf
+    // is short, without repeating an item; never placeholders.
+    val quickGridItems = quickGridShelf?.let { lead ->
+        (lead.items + shelves.filter { it !== lead }.flatMap { it.items })
+            .distinctBy { it.videoId ?: it.browseId ?: it.title }
+            .take(8)
+    }.orEmpty()
     val speedDialKey = quickGridShelf?.let { HomeLayout.keyForShelf(it.title, RECENTS_TITLE) }
     val natural = buildList {
         if (onTopPickClick != null) {
@@ -606,7 +618,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                     val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
                     if (section.key == speedDialKey) {
                         QuickGridShelf(
-                            shelf = shelf,
+                            items = quickGridItems,
                             onItemClick = openItem,
                             onItemLongPress = onItemLongPress,
                             currentSong = currentSong,
@@ -672,13 +684,15 @@ private fun List<HomeSectionPref>.withSpeedDialLeading(key: String?, layout: Hom
 private fun HomeShelf.isRadioShelf(): Boolean {
     val t = title.trim().lowercase()
     return t == "mixed for you" || t.startsWith("similar to") ||
-        t.contains("recommended") || t.contains("radio") || t.contains("stations")
+        t.contains("recommended") || t.contains("radio") || t.contains("stations") ||
+        t.contains("for you") || t.contains("featured playlists") ||
+        t.contains("your mix") || t.contains("discover") || t.contains("ရေဒီယို")
 }
 
 /** Whether this shelf lists artists, drawn with round artwork. */
 private fun HomeShelf.isArtistsShelf(): Boolean {
     val t = title.trim().lowercase()
-    return t == "artists" || t == "artists on the rise" || t.endsWith("artists")
+    return t.contains("artist") || t.contains("အဆိုတော်")
 }
 
 /**
@@ -689,14 +703,13 @@ private fun HomeShelf.isArtistsShelf(): Boolean {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickGridShelf(
-    shelf: HomeShelf,
+    items: List<ShelfItem>,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    val items = remember(shelf.items) { shelf.items.take(8) }
-    val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+    val isCurrentItem = items.playingItemMatcher(currentSong)
     Column(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER)
@@ -785,14 +798,7 @@ private fun ArtistsShelf(
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(
-            if (shelf.title.trim().equals("Artists", ignoreCase = true)) {
-                stringResource(Res.string.home_artists_you_like)
-            } else {
-                shelf.title
-            },
-            large = true,
-        )
+        SectionHeader(stringResource(Res.string.home_artists_you_like), large = true)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),

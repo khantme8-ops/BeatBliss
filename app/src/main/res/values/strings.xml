@@ -154,7 +154,9 @@
     <string name="dolby_atmos_open_failed">Couldn’t open Dolby Atmos settings</string>
     <string name="update_available">Update available: v%1$s</string>
     <string name="software_update">Software Update</string>
-    <string name="update_available_body">BeatBliss %1$s is available to download.</string>
+    <string name="update_available_body">A new version of BeatBliss is available to download.</string>
+    <string name="update_download_size">Update size: %1$s MB</string>
+    <string name="update_version">Update version: v%1$s</string>
     <string name="update_downloading_body">Downloading BeatBliss %1$s…</string>
     <string name="update_ready_body">BeatBliss %1$s is ready to install.</string>
     <string name="update_failed_body">Couldn’t download BeatBliss %1$s.</string>

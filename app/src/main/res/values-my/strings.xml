@@ -154,7 +154,9 @@
     <string name="dolby_atmos_open_failed">Dolby Atmos ဆက်တင်များ ဖွင့်၍ မရပါ</string>
     <string name="update_available">အပ်ဒိတ် ရနိုင်သည် — v%1$s</string>
     <string name="software_update">ဆော့ဖ်ဝဲ အပ်ဒိတ်</string>
-    <string name="update_available_body">BeatBliss %1$s ကို ဒေါင်းလုဒ် လုပ်နိုင်ပြီ။</string>
+    <string name="update_available_body">BeatBliss ဗားရှင်းအသစ်ကို ဒေါင်းလုဒ် လုပ်နိုင်ပြီ။</string>
+    <string name="update_download_size">Update size: %1$s MB</string>
+    <string name="update_version">Update version: v%1$s</string>
     <string name="update_downloading_body">BeatBliss %1$s ကို ဒေါင်းလုဒ် လုပ်နေသည်…</string>
     <string name="update_ready_body">BeatBliss %1$s ကို တပ်ဆင်ရန် အသင့်ဖြစ်ပြီ။</string>
     <string name="update_failed_body">BeatBliss %1$s ကို ဒေါင်းလုဒ် လုပ်၍ မရပါ။</string>

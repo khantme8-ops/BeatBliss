@@ -69,6 +69,20 @@ private const val LENS_MAX_DP = 48f
 private const val SURFACE_OPACITY = 0.4f
 
 /**
+ * The light theme's glass tint and its opacity.
+ *
+ * A near-white tint at [SURFACE_OPACITY] over a white page is white on white:
+ * the slab, its white rim highlight and its white hairline all vanish, and
+ * only the glyphs float there. So light glass is a shade greyer and more
+ * opaque than dark glass, and pairs with the dark hairline in
+ * [glassEdgeColor] and the stronger shadow in [liquidGlass] — still clearly
+ * glass over artwork, but with an edge a white page can show. Dark theme
+ * keeps its original tint and opacity untouched.
+ */
+private val LIGHT_GLASS_TINT = Color(0xFFECECF0)
+private const val LIGHT_SURFACE_OPACITY = 0.58f
+
+/**
  * Resolution fraction the glass surface records and processes its backdrop at.
  *
  * A third, which is what Echo's `glassResolutionScale` comes to at this blur
@@ -101,6 +115,22 @@ private const val FROST_RESOLUTION_SCALE = 0.25f
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 
+/** Whether the app theme is the light one, read off the surface luminance. */
+@Composable
+internal fun isLightGlassTheme(): Boolean =
+    MaterialTheme.colorScheme.surface.luminance() > 0.5f
+
+/**
+ * The hairline colour for a glass surface's edge, per theme.
+ *
+ * White in dark theme, as it always was. In light theme a white hairline on a
+ * white page is no edge at all, so the line goes dark instead — faint enough
+ * to stay a hairline, present enough to draw the slab's outline.
+ */
+@Composable
+internal fun glassEdgeColor(): Color =
+    if (isLightGlassTheme()) Color.Black.copy(alpha = 0.12f) else GLASS_EDGE_COLOR
+
 /**
  * Icon and label colour for content sitting on a glass surface.
  *
@@ -111,7 +141,7 @@ internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
  */
 @Composable
 fun glassContentColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
+    if (isLightGlassTheme()) Color.Black else Color.White
 
 /**
  * Selected-tab indicator colour for a glass surface: white in both themes.
@@ -123,8 +153,10 @@ fun glassContentColor(): Color =
  */
 @Composable
 fun glassIndicatorColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color.White.copy(alpha = 0.5f)
+    if (isLightGlassTheme()) {
+        // Brighter than the light glass tint under it, so the selected pill
+        // still lifts out of the bar on a white page.
+        Color.White.copy(alpha = 0.65f)
     } else {
         Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
     }
@@ -146,16 +178,17 @@ fun Modifier.lightweightLiquidGlass(
     fallbackColor: Color,
 ): Modifier {
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
+    val lightTheme = isLightGlassTheme()
+    val glassTint = if (lightTheme) {
+        LIGHT_GLASS_TINT.copy(alpha = LIGHT_SURFACE_OPACITY)
     } else {
-        Color(0xFF121212)
+        Color(0xFF121212).copy(alpha = SURFACE_OPACITY)
     }
     val shapeProvider = ShapeProvider { shape }
 
     return clip(shape)
         .background(
-            color = if (useGlass) glassTint.copy(alpha = SURFACE_OPACITY) else fallbackColor,
+            color = if (useGlass) glassTint else fallbackColor,
             shape = shape,
         )
         .then(
@@ -168,7 +201,7 @@ fun Modifier.lightweightLiquidGlass(
                 Modifier
             },
         )
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        .border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
 }
 
 /**
@@ -184,12 +217,20 @@ fun Modifier.lightweightLiquidGlass(
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
-    return then(
+    val rim = then(
         HighlightElement(
             shapeProvider = shapeProvider,
             highlight = { Highlight.Default },
         ),
     )
+    // The highlight is white light along the edge; on a light page it catches
+    // nothing, so light theme also gets the dark hairline that draws the
+    // control's outline. Dark theme keeps the rim exactly as it was.
+    return if (isLightGlassTheme()) {
+        rim.border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
+    } else {
+        rim
+    }
 }
 
 /**
@@ -233,7 +274,7 @@ fun Modifier.liquidGlass(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (reduceDynamicBlur) {
         return background(MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+            .border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val sampledBackdrop = backdrop ?: LocalAppBackdrop.current
@@ -244,15 +285,26 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
+    // Read off the live theme, so flipping light/dark in Settings restyles
+    // every glass surface in the same recomposition — no restart, and dark
+    // theme gets its original tint, opacity and shadow back untouched.
+    val lightTheme = isLightGlassTheme()
+    val themeTint = if (lightTheme) {
+        LIGHT_GLASS_TINT.copy(alpha = LIGHT_SURFACE_OPACITY)
     } else {
-        Color(0xFF121212)
+        Color(0xFF121212).copy(alpha = SURFACE_OPACITY)
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
-    val shadow: (() -> Shadow?)? = if (castsShadow) ({ Shadow.Default }) else null
+    val surfaceTintColor = surfaceTint ?: themeTint
+    // On a white page the default shadow is too faint to lift the slab off
+    // it; light theme casts a slightly deeper one. Dark keeps Shadow.Default.
+    val glassShadow = if (lightTheme) {
+        Shadow(color = Color.Black.copy(alpha = 0.18f))
+    } else {
+        Shadow.Default
+    }
+    val shadow: (() -> Shadow?)? = if (castsShadow) ({ glassShadow }) else null
 
-    return drawBackdrop(
+    val glass = drawBackdrop(
         backdrop = sampledBackdrop,
         shape = { shape },
         effects = {
@@ -275,4 +327,13 @@ fun Modifier.liquidGlass(
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
     )
+    // The refractive highlight alone draws the edge in dark theme. In light
+    // theme it is white on white, so the slab also gets the dark hairline —
+    // this is what gives the nav bar, mini player, top controls and menu
+    // their outline back on a white page.
+    return if (lightTheme) {
+        glass.border(GLASS_EDGE_WIDTH, glassEdgeColor(), shape)
+    } else {
+        glass
+    }
 }

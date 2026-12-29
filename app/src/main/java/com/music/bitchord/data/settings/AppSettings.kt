@@ -1403,7 +1403,18 @@ object AppSettings {
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
-        audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
+        // A stored limit equal to the old 512 MB default was never a choice
+        // the listener made, so it follows the default down to 256 MB; any
+        // other stored limit is theirs and stays untouched.
+        val storedCacheLimit = prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES)
+        audioCacheLimitBytes.value = clampCacheLimit(
+            if (storedCacheLimit == LEGACY_DEFAULT_CACHE_LIMIT_BYTES) {
+                prefs.edit().putLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES).apply()
+                DEFAULT_CACHE_LIMIT_BYTES
+            } else {
+                storedCacheLimit
+            },
+        )
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
         lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
@@ -2820,7 +2831,10 @@ object AppSettings {
     const val MIN_RESONANCE_THRESHOLD_PERCENT = 10
     const val MAX_RESONANCE_THRESHOLD_PERCENT = 100
 
-    const val DEFAULT_CACHE_LIMIT_BYTES = 512L * 1024 * 1024
+    const val DEFAULT_CACHE_LIMIT_BYTES = 256L * 1024 * 1024
+
+    /** The pre-v1.1.7 default; a stored limit equal to it migrates to the new default. */
+    private const val LEGACY_DEFAULT_CACHE_LIMIT_BYTES = 512L * 1024 * 1024
     const val MAX_CACHE_LIMIT_BYTES = 10L * 1024 * 1024 * 1024
 
     /** The cache limit with no ceiling: only free storage bounds it. */
