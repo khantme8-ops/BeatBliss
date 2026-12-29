@@ -9,7 +9,7 @@
 
 ### Aesthetic YouTube Music Client
 
-BeatBliss is a fork of [BitChord](https://github.com/TeamBitChord/BitChord) by Kushagra Singh and the TeamBitChord contributors, rebranded and maintained by [Hein Min Khant](https://github.com/khantme8-ops). All credit for the original app goes to its creators. BeatBliss is free software under the GNU General Public License v3.0, the same license as BitChord; see [LICENSE](LICENSE).
+BeatBliss is maintained by [Hein Min Khant](https://github.com/khantme8-ops). Based on BitChord by Kushagra Singh and contributors; all credit for the original app goes to its creators. BeatBliss is free software under the GNU General Public License v3.0; see [LICENSE](LICENSE).
 
 <br/>
 
@@ -109,11 +109,7 @@ We welcome contributions to BeatBliss! Please review our [Contributing Guide](CO
 
 ### Thanks to all contributors ❤
 
-Original BitChord contributors:
-
-<a href="https://github.com/TeamBitChord/BitChord/graphs/contributors">
-  <img src="https://raw.githubusercontent.com/TeamBitChord/BitChord/contributors/contributors.svg" />
-</a>
+Thanks also to the original BitChord contributors.
 
 </div>
 
