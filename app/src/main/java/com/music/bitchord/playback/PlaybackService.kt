@@ -162,13 +162,9 @@ import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.smart.AutomixAnalysisSource
 import com.music.bitchord.playback.smart.VersionAudioAligner
-import com.music.bitchord.ui.player.KaraokeStatus
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.hapticsFor
-import com.music.bitchord.ui.player.discardBlockedAutoMixAmbient
-import com.music.bitchord.ui.player.prefetchAutoMixArtwork
 import com.music.bitchord.widget.MediaWidget
 import com.music.bitchord.widget.MediaWidgetSnapshot
 import com.music.bitchord.wear.WearBridge
@@ -189,8 +185,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
-import com.music.bitchord.playback.karaoke.KaraokeMasks
-import com.music.bitchord.playback.karaoke.TrackMasks
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -805,30 +799,22 @@ class PlaybackService : MediaLibraryService() {
      * One audio-processor set per player, because both carry per-sink state — a
      * delay line, filter memory — that two sinks cannot share.
      *
-     * The `A`/`B` pair is fixed to the players that own them; [activeFilter] and
-     * [spareFilter] are the *roles*, and they trade places at every handoff
-     * along with the players. Everything downstream talks in roles.
+     * The `A`/`B` pair is fixed to the players that own them; [activeIsA] says
+     * which of them currently holds the session role, and it flips at every
+     * handoff along with the players.
      */
     private val spatialAudioProcessorA = SpatialAudioProcessor()
     private val spatialAudioProcessorB = SpatialAudioProcessor()
     private val equalizerProcessorA = EqualizerProcessor()
     private val equalizerProcessorB = EqualizerProcessor()
-    private val transitionFilterA = TransitionFilterProcessor()
-    private val transitionFilterB = TransitionFilterProcessor()
-
     /**
      * Loudness normalization, one per player like the other stages — see
      * [LoudnessProcessor] for why it stopped being a single session effect.
-     * Paired to the players through [activeFilter]'s role rather than tracked
-     * as roles of their own: see [activeLoudness].
+     * Paired to the players through [activeIsA] rather than tracked as roles
+     * of their own: see [activeLoudness].
      */
     private val loudnessA = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
-    private val karaokeA = KaraokeProcessor()
-    private val karaokeB = KaraokeProcessor()
-    private val karaokeMasks by lazy { KaraokeMasks(this) }
-    private var karaokeTrack: TrackMasks? = null
-    private var karaokeSilentTicks = 0
     private var loudnessRetryJob: Job? = null
 
     /** The platform audio session currently advertised to system audio tools. */
@@ -842,106 +828,19 @@ class PlaybackService : MediaLibraryService() {
      */
     private var activeTrackIsDolbyAtmos = false
 
-    private var activeFilter: TransitionFilterProcessor = transitionFilterA
-    private var spareFilter: TransitionFilterProcessor = transitionFilterB
+    /** True while the `A` player holds the session; flips at every handoff/swap. */
+    private var activeIsA = true
 
     /**
-     * The loudness stage on the session player. Read off [activeFilter]'s role,
-     * which every handoff, version swap and rebuild already keeps right, so the
-     * two can never disagree about which sink is which.
+     * The loudness stage on the session player. Read off [activeIsA], which
+     * every handoff, version swap and rebuild already keeps right, so the two
+     * can never disagree about which sink is which.
      */
     private fun activeLoudness(): LoudnessProcessor =
-        if (activeFilter === transitionFilterA) loudnessA else loudnessB
+        if (activeIsA) loudnessA else loudnessB
 
     private fun spareLoudness(): LoudnessProcessor =
-        if (activeFilter === transitionFilterA) loudnessB else loudnessA
-
-    /** Karaoke's stage on the session player, by the same role as [activeLoudness]. */
-    private fun activeKaraoke(): KaraokeProcessor =
-        if (activeFilter === transitionFilterA) karaokeA else karaokeB
-
-    /**
-     * Points Karaoke at the session player's track. Only the session player's deck cuts:
-     * under Karaoke nothing is mixed, so the spare never plays.
-     *
-     * The cut stays in the chain for as long as Karaoke is on, and a track the lyrics view
-     * hasn't found word-timed lyrics for plays at level 1, which is the original exactly.
-     * Gliding the level rather than taking the stage out means lyrics found a second late
-     * don't move the audio.
-     */
-    private fun syncKaraoke() {
-        val exoPlayer = player ?: return
-        val on = AppSettings.karaokeEnabled.value
-        val active = activeKaraoke()
-        val spare = if (active === karaokeA) karaokeB else karaokeA
-        spare.enabled = false
-        spare.setSources(null, null)
-        active.enabled = on
-        if (!on) {
-            active.setSources(null, null)
-            karaokeTrack = null
-            karaokeSongId = null
-            karaokeMasks.stop()
-            return
-        }
-        val item = exoPlayer.currentMediaItem
-        if (karaokeSongId == null) karaokeSongId = item?.mediaId
-        active.levels = AppSettings.karaokeMix.value.stemLevels()
-        // Nothing for the next track: Karaoke goes off when it starts (see karaokeSongId),
-        // and its stems are the expensive part of the whole feature.
-        val (current, upcoming) = karaokeMasks.follow(item?.karaokeItem(exoPlayer.duration), null)
-        karaokeTrack = current
-        active.setSources(current, upcoming)
-    }
-
-    /**
-     * The song Karaoke was switched on for. Karaoke is a choice made for one song: when a
-     * different one starts, [onTrackBecameCurrent] switches it off rather than carry the
-     * cut on into whatever plays next. The same song again (repeat one) keeps it.
-     */
-    private var karaokeSongId: String? = null
-
-    /**
-     * The sliders in the stem separator's order. With the vocals alone (a phone too slow for
-     * the stems) only the vocal slider is shown, and everything else is the backing at 1:
-     * levels saved under the stems must not quietly mute it.
-     */
-    private fun com.music.bitchord.ui.player.KaraokeMix.stemLevels(): FloatArray {
-        val vocalsOnly = com.music.bitchord.playback.karaoke.KaraokeDevice.engine.value ==
-            com.music.bitchord.playback.karaoke.KaraokeDevice.Engine.Vocals
-        return FloatArray(com.music.bitchord.playback.karaoke.StemSeparator.STEMS) { 1f }.also {
-            if (!vocalsOnly) {
-                it[com.music.bitchord.playback.karaoke.StemSeparator.DRUMS] = drums
-                it[com.music.bitchord.playback.karaoke.StemSeparator.BASS] = bass
-                it[com.music.bitchord.playback.karaoke.StemSeparator.OTHER] = other
-            }
-            it[com.music.bitchord.playback.karaoke.StemSeparator.VOCALS] = vocals
-        }
-    }
-
-    private fun MediaItem.karaokeItem(durationMs: Long): KaraokeMasks.Item? {
-        val uri = localConfiguration?.uri ?: return null
-        val seconds = durationMs.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
-        return KaraokeMasks.Item(mediaId, uri, seconds)
-    }
-
-    /** Tells the masks where the player is and the button what Karaoke is doing. */
-    private fun publishKaraoke() {
-        val exoPlayer = player ?: return
-        val track = karaokeTrack
-        track?.playheadAt(exoPlayer.currentPosition / 1000.0)
-        // A tick or two of grace: the stage only reports once audio has been through it.
-        karaokeSilentTicks = if (exoPlayer.isPlaying && !activeKaraoke().running) karaokeSilentTicks + 1 else 0
-        AppSettings.karaokeStatus.value = when {
-            track?.failed == true -> KaraokeStatus.Failed
-            karaokeSilentTicks > 2 -> KaraokeStatus.NotOnThisOutput
-            track?.ready == true && !karaokeMasks.awaitingModel -> KaraokeStatus.Singing
-            else -> KaraokeStatus.Preparing
-        }
-    }
-
-    /** Automix's DSP analyzer — see [com.music.bitchord.playback.smart.TrackAnalyzer]. */
-    private val trackAnalyzer = com.music.bitchord.playback.smart.TrackAnalyzer(this, AudioCache)
+        if (activeIsA) loudnessB else loudnessA
 
     /** Buzzes when playback pauses, resumes or moves to another track. */
     private val playbackHaptics by lazy { hapticsFor(this) }
@@ -1200,12 +1099,7 @@ class PlaybackService : MediaLibraryService() {
      * Repeat-all loops the queue as it stands, so AutoPlay's endless supply of
      * new tracks comes out of it first — see [onRepeatModeChanged]. Fetching a
      * replacement mix afterwards is the obvious thing to do and the wrong one:
-     * the track that was queued next has usually been analysed for the
-     * transition into it by then (see
-     * [com.music.bitchord.playback.smart.TrackAnalyzer]), and a different track
-     * in its place means that several-second decode is spent again, on a song
-     * that is now much closer than it was. Turning repeat on and back off
-     * should leave the queue where it found it.
+     * turning repeat on and back off should leave the queue where it found it.
      */
     private var repeatAllStash: List<MediaItem> = emptyList()
 
@@ -1356,10 +1250,6 @@ class PlaybackService : MediaLibraryService() {
             if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
                 playbackHaptics.playPlayback(if (playWhenReady) Haptic.Resume else Haptic.Pause)
             }
-            // The audio controller may use an end-of-item hold to hand off late.
-            if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
-                crossfade?.cancelAutoMixVisual()
-            }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door
             // already sends a listener's play to the receiver. The phone goes
@@ -1488,7 +1378,6 @@ class PlaybackService : MediaLibraryService() {
          * broken app looks like from the outside.
          */
         override fun onPlayerError(error: PlaybackException) {
-            crossfade?.cancelAutoMixVisual()
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
@@ -1498,7 +1387,6 @@ class PlaybackService : MediaLibraryService() {
         // Nothing follows the last track, so there is no transition to
         // pause on — the queue simply runs out and the timer is spent.
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_IDLE) crossfade?.cancelAutoMixVisual()
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
@@ -1599,7 +1487,6 @@ class PlaybackService : MediaLibraryService() {
             // session is currently pointed at.
             val exoPlayer = player ?: return
             checkQueueUndoValidity()
-            syncKaraoke()
             // Whether or not it is playing: a held video buffers until this answers.
             convertVideosAround(exoPlayer)
             if (exoPlayer.isPlaying) prefetchAround(exoPlayer)
@@ -1607,7 +1494,6 @@ class PlaybackService : MediaLibraryService() {
             // stage switches to that track on its own at the boundary.
             activeLoudness().nextMediaId = nextMediaIdOf(exoPlayer)
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
-                crossfade?.checkAutoMixVisualTimeline(exoPlayer)
                 speakers.onLocalQueueChanged()
                 saveQueueSnapshot(exoPlayer)
                 refreshCustomLayouts()
@@ -1804,29 +1690,6 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
         }
-        // Karaoke on and off, its sliders, and whether it runs on the stems or the vocals
-        // alone; while on, the masks are kept ahead of the playhead and the button told what
-        // is happening.
-        scope.launch {
-            combine(
-                AppSettings.karaokeEnabled,
-                AppSettings.karaokeMix,
-                com.music.bitchord.playback.karaoke.KaraokeDevice.engine,
-            ) { _, _, _ -> }.collectLatest {
-                syncKaraoke()
-                while (AppSettings.karaokeEnabled.value) {
-                    publishKaraoke()
-                    delay(KARAOKE_TICK_MS)
-                }
-                AppSettings.karaokeStatus.value = KaraokeStatus.Off
-            }
-        }
-        // A phone that can't run even the vocal model: off, and the button says why.
-        scope.launch {
-            com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported.collect { unsupported ->
-                if (unsupported) AppSettings.karaokeEnabled.value = false
-            }
-        }
         // Signing in or out adds or removes Like everywhere at once.
         scope.launch {
             SignedIn.state(this@PlaybackService)
@@ -1951,10 +1814,10 @@ class PlaybackService : MediaLibraryService() {
             // Direct Source Stream holds every playback open of a track that
             // is neither playing nor next inside the window: read-ahead and
             // ExoPlayer's own early preparation of the next item alike. Not
-            // Automix's Opus reads, which measure the next track ahead of time
-            // on purpose and never touch an addon.
-            val analysisRead = AutomixAnalysisSource.requestsYouTubeOpus(
-                dataSpec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
+            // the version-alignment Opus reads, which measure a track ahead of
+            // time on purpose and never touch an addon.
+            val analysisRead = AudioCache.requestsAnalysisOpus(
+                dataSpec.uri.getQueryParameter(AudioCache.ANALYSIS_OPUS_PARAMETER),
             )
             if (!analysisRead) runBlocking(about) { DirectSourceGate.awaitOpen(videoId) }
             // An explicit rollback is not a preference for a different
@@ -1980,9 +1843,10 @@ class PlaybackService : MediaLibraryService() {
                     .setHttpRequestHeaders(headers)
                     .build()
             }
-            // Automix owns a base-cache Opus rendition. It must bypass the
-            // playback race winner (JioSaavn, a module, or a lossless upgrade)
-            // and resolve directly to YouTube for this analysis-only request.
+            // Version alignment owns a base-cache Opus rendition. It must bypass
+            // the playback race winner (JioSaavn, a module, or a lossless
+            // upgrade) and resolve directly to YouTube for this analysis-only
+            // request.
             if (analysisRead) {
                 NerdStats.recordSource(videoId, "YouTube")
                 val streamUrl = try {
@@ -1990,7 +1854,7 @@ class PlaybackService : MediaLibraryService() {
                         withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
                     }
                 } catch (e: TimeoutCancellationException) {
-                    throw java.io.IOException("Automix Opus resolution timed out for $videoId", e)
+                    throw java.io.IOException("Analysis Opus resolution timed out for $videoId", e)
                 }
                 val headers = StreamResolver.mediaHeadersFor(streamUrl)
                 return@Resolver dataSpec.buildUpon()
@@ -2278,7 +2142,7 @@ class PlaybackService : MediaLibraryService() {
         // cache and seek like HTTP); everything else flows as before, and the
         // YouTube resolver never sees a scheme it cannot answer.
         // The cache's own upstream reads ahead for *other* tracks (the next
-        // one, automix analysis, a share), so it never files a segment under
+        // one, version alignment, a share), so it never files a segment under
         // the track being buffered: that would download the next track's
         // audio as if it belonged to this one.
         val defaultDataSourceFactory = SmartTrackBuffer.DataSourceFactory(
@@ -2310,17 +2174,15 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = buildPlayer(
             spatialAudioProcessorA,
             equalizerProcessorA,
-            transitionFilterA,
             loudnessA,
-            karaokeA,
+            isPlayerA = true,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
             spatialAudioProcessorB,
             equalizerProcessorB,
-            transitionFilterB,
             loudnessB,
-            karaokeB,
+            isPlayerA = false,
             ownsSession = false,
         )
         player = exoPlayer
@@ -2571,117 +2433,16 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private var autoMixArtworkJob: Job? = null
-    private var autoMixArtworkGeneration: Long? = null
-
-    private fun allowsAutoMixArtwork(generation: Long, mini: Boolean = false): Boolean =
-        AppSettings.autoMixArtwork.value.allows(AppSettings.smartFadeEnabled.value, generation, mini)
-
-    private fun allowsAnyAutoMixArtwork(generation: Long): Boolean =
-        allowsAutoMixArtwork(generation) || allowsAutoMixArtwork(generation, mini = true)
-
-    private fun prefetchAutoMixIncoming(item: MediaItem) {
-        autoMixArtworkJob?.cancel()
-        // The incoming song's Canvas and cover are only for the phone's transition animation.
-        // With no BitChord screen showing (in a car, the phone in a pocket) nobody sees them,
-        // and the Canvas lookup searches Apple Music and the community manifest every transition.
-        val uiVisible = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState
-            .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-        val coverGeneration = AutoMixVisualFeed.state.value?.takeIf {
-            uiVisible && it.phase == AutoMixVisualPhase.ARMED && allowsAnyAutoMixArtwork(it.generation)
-        }?.generation
-        autoMixArtworkGeneration = coverGeneration
-        if (coverGeneration == null) return
-        autoMixArtworkJob = scope.launch {
-            val song = item.toSong()
-            // Canvas resolution is independent of still-art extraction and decoding.
-            launch {
-                if (allowsAutoMixArtwork(coverGeneration) &&
-                    AppSettings.animatedCanvas.value &&
-                    (AppSettings.meteredConnection.value != true || AppSettings.canvasOverCellular.value)
-                ) {
-                    // The repository handles provider settings and caches both hits and settled misses.
-                    CanvasRepository.canvasFor(song)
-                }
-            }
-
-            try {
-                val artUrl = song.thumbnailUrl ?: if (
-                    song.videoId.startsWith("webdav:") || song.videoId.startsWith("smb:")
-                ) {
-                    withContext(Dispatchers.IO) { RemoteArtworkStore.resolveArt(this@PlaybackService, song) }
-                } else {
-                    null
-                }
-                if (artUrl != null) {
-                    prefetchAutoMixArtwork(
-                        this@PlaybackService, artUrl, coverGeneration,
-                        prepareCover = { allowsAutoMixArtwork(it) },
-                        prepareMiniCover = { allowsAutoMixArtwork(it, mini = true) },
-                    ) { generation ->
-                        AutoMixVisualFeed.pending(generation)?.phase == AutoMixVisualPhase.ARMED
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("BitChord", "AutoMix artwork prefetch failed", e)
-            }
-        }
-    }
-
     private fun createCrossfadeController() = CrossfadeController(
             scope,
             active = { requireNotNull(player) },
             standby = { requireNotNull(spare) },
             onHandoff = ::adoptPlayer,
-            analysisFor = { item -> trackAnalyzer.analysisFor(item.mediaId) },
-            requestAnalysis = { item, durationMs ->
-                item.localConfiguration?.uri?.let { uri ->
-                    trackAnalyzer.request(item.mediaId, uri, durationMs / 1000.0)
-                }
-            },
-            // "Incoming" and "outgoing" here are session roles, not players:
-            // the session player's sink and the spare's. The controller maps
-            // its two tracks onto them according to which side of the
-            // mid-blend handoff it is on — so these read the role fields fresh
-            // on every call rather than closing over an instance that will
-            // have changed hands.
-            filters = object : TransitionFilters {
-                override fun incoming(lowPassHz: Float, highPassHz: Float) =
-                    activeFilter.setCutoffs(lowPassHz, highPassHz)
-
-                override fun outgoing(lowPassHz: Float, highPassHz: Float) =
-                    spareFilter.setCutoffs(lowPassHz, highPassHz)
-
-                override fun incomingLeadMs(): Long = activeFilter.leadUs / 1000
-
-                override fun outgoingLeadMs(): Long = spareFilter.leadUs / 1000
-
-                override fun incomingEq(lowDb: Float, midDb: Float, highDb: Float) =
-                    activeFilter.setEq(lowDb, midDb, highDb)
-
-                override fun outgoingEq(lowDb: Float, midDb: Float, highDb: Float) =
-                    spareFilter.setEq(lowDb, midDb, highDb)
-
-                override fun incomingEcho(delaySeconds: Float, send: Float, dry: Float) =
-                    activeFilter.setEcho(delaySeconds, send, dry)
-
-                override fun outgoingEcho(delaySeconds: Float, send: Float, dry: Float) =
-                    spareFilter.setEcho(delaySeconds, send, dry)
-
-                override fun parkEchoes() {
-                    transitionFilterA.parkEcho()
-                    transitionFilterB.parkEcho()
-                }
-            },
-            analysisRunningFor = { item -> trackAnalyzer.isAnalysing(item.mediaId) },
             // The standby is still the spare when this runs — it only becomes
             // the session player at the handoff — so the incoming track is
             // levelled on its own sink before it renders a frame, and the
             // outgoing track keeps its own gain for the rest of the blend.
             onArmIncoming = { item, nextId -> spareLoudness().track(item.mediaId, nextId) },
-            onArmAutoMixIncoming = ::prefetchAutoMixIncoming,
             // Both sinks, not a role: the trim is about what the pair sums to.
             onBlendHeadroom = { trim ->
                 loudnessA.setBlendTrim(trim)
@@ -2695,20 +2456,6 @@ class PlaybackService : MediaLibraryService() {
                 }
             },
             versionSwapActive = { versionSwapJob?.isActive == true },
-            // Direct Source Stream fetches the next track only in the last
-            // seconds before the blend, so the marker waits for its audio:
-            // a window shown over a track that may still fall back to YouTube
-            // promises a blend that could start late or not at all.
-            // The same for a next track still waiting to become its audio version.
-            nextStreamReady = { item ->
-                !MusicOnlyPlayback.wants(item) &&
-                    (!DirectSourceGate.isActive() || DirectSourceGate.isStreamReady(item))
-            },
-            mixWaveform = { item, durationMs, from, to, bins ->
-                item.localConfiguration?.uri?.let { uri ->
-                    trackAnalyzer.mixWaveform(item.mediaId, uri, durationMs / 1000.0, from, to, bins)
-                }
-            },
         )
 
     /**
@@ -2976,20 +2723,21 @@ class PlaybackService : MediaLibraryService() {
         val currentItem = activePlayer.currentMediaItem ?: return
         // Listen Together plays the one track every member has, and a version
         // swap is a purely local choice about which cut of it to hear — see
-        // [ListenTogether]'s own note on why Automix stays off in a party for
-        // the same reason. The toggle is hidden client-side for this, but the
+        // [ListenTogether]'s own note on why local transitions stay off in a
+        // party for the same reason. The toggle is hidden client-side for
+        // this, but the
         // command can still arrive from a controller that predates the hide.
         if (ListenTogether.state.value.inParty) {
             TrackLog.d("BitChord", "version swap ignored: in a Listen Together party", about = currentItem.mediaId)
             return
         }
-        // Never while Automix is mid-blend: both fades share the same
+        // Never while a crossfade is mid-blend: both fades share the same
         // active/standby pair, and starting a version swap here would tear
         // the standby player away from a transition already using it. The
-        // reverse — Automix arming while a version swap is running — is
+        // reverse — a crossfade arming while a version swap is running — is
         // guarded symmetrically in [createCrossfadeController].
         if (crossfade?.isTransitioning() == true) {
-            TrackLog.d("BitChord", "version swap deferred: Automix is mid-transition", about = currentItem.mediaId)
+            TrackLog.d("BitChord", "version swap deferred: crossfade is mid-transition", about = currentItem.mediaId)
             return
         }
         // A receiver or watch owns the audio path; swapping the local player
@@ -3089,9 +2837,7 @@ class PlaybackService : MediaLibraryService() {
             standbyPlayer.skipSilenceEnabled = activePlayer.skipSilenceEnabled
             standbyPlayer.repeatMode = activePlayer.repeatMode
             standbyPlayer.shuffleModeEnabled = false
-            // The listener's speed, not the active player's: straight after an
-            // Advanced Automix blend the active player is still easing off its
-            // beatmatch stretch, and copying that would keep it for good.
+            // The listener's speed, not the active player's.
             standbyPlayer.setPlaybackSpeed(AppSettings.playbackSpeed.value)
             standbyPlayer.volume = 0f
             standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
@@ -3186,10 +2932,6 @@ class PlaybackService : MediaLibraryService() {
             // Smooth equal-power crossfade transition (~550ms audio morph)
             val swapCrossfadeMs = 550L
             val fadeStart = SystemClock.elapsedRealtime()
-            if (!holdsSwitchBar) {
-                AppSettings.smartMixInProgress.value = true
-            }
-
             try {
                 while (isActive) {
                     val elapsed = SystemClock.elapsedRealtime() - fadeStart
@@ -3229,9 +2971,6 @@ class PlaybackService : MediaLibraryService() {
             } finally {
                 loudnessA.setBlendTrim(1f)
                 loudnessB.setBlendTrim(1f)
-                if (!holdsSwitchBar) {
-                    AppSettings.smartMixInProgress.value = false
-                }
             }
             } finally {
                 if (generation == versionSwapGeneration) {
@@ -3275,8 +3014,8 @@ class PlaybackService : MediaLibraryService() {
         versionAlignmentMeasurements[key]?.let { return it }
         val deferred = scope.async(Dispatchers.Main) {
             try {
-                val sourceUri = Uri.parse(sourceSong.localUri ?: AutomixAnalysisSource.opusUri(sourceId))
-                val targetUri = Uri.parse(targetSong.localUri ?: AutomixAnalysisSource.opusUri(targetId))
+                val sourceUri = Uri.parse(sourceSong.localUri ?: AudioCache.analysisOpusUri(sourceId))
+                val targetUri = Uri.parse(targetSong.localUri ?: AudioCache.analysisOpusUri(targetId))
                 withContext(Dispatchers.IO) {
                     // Together rather than one after the other: two independent
                     // range reads that the sequential version made the listener pay
@@ -3397,9 +3136,7 @@ class PlaybackService : MediaLibraryService() {
         player = incoming
         spare = outgoing
 
-        val heldFilter = activeFilter
-        activeFilter = spareFilter
-        spareFilter = heldFilter
+        activeIsA = !activeIsA
 
         incoming.addListener(playbackListener)
         incoming.addAnalyticsListener(formatListener)
@@ -3953,7 +3690,6 @@ class PlaybackService : MediaLibraryService() {
             reportPartyLocked()
             return
         }
-        crossfade?.cancelAutoMixVisual()
         val window = boundedContextWindow
         if (window != null && !ListenTogether.state.value.inParty) {
             val target = !(boundedEditState.desiredShuffle ?: window.isShuffleEnabled)
@@ -4039,7 +3775,6 @@ class PlaybackService : MediaLibraryService() {
         val request = BoundedContextRequests.take(requestToken) ?: return
         val result = prepareBoundedContext(request) ?: return
         val exoPlayer = player ?: return
-        crossfade?.cancelAutoMixVisual()
         exoPlayer.setMediaItems(result.mediaItems, result.startIndex, result.startPositionMs)
         saveBoundedContextSnapshot(exoPlayer)
         exoPlayer.prepare()
@@ -4729,12 +4464,11 @@ class PlaybackService : MediaLibraryService() {
     private fun buildPlayer(
         spatial: SpatialAudioProcessor,
         equalizer: EqualizerProcessor,
-        filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
-        karaoke: KaraokeProcessor,
+        isPlayerA: Boolean,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, loudness, isPlayerA))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -4768,9 +4502,7 @@ class PlaybackService : MediaLibraryService() {
         // first callback reads already describes the new arrangement.
         player = incoming
         spare = outgoing
-        val heldFilter = activeFilter
-        activeFilter = spareFilter
-        spareFilter = heldFilter
+        activeIsA = !activeIsA
         incoming.addListener(playbackListener)
         incoming.addAnalyticsListener(formatListener)
         adoptFormatOf(incoming)
@@ -4915,11 +4647,6 @@ class PlaybackService : MediaLibraryService() {
         alreadyAudible: Boolean = false,
     ) {
         val exoPlayer = player ?: return
-        // Another song: Karaoke goes off, and [syncKaraoke] below takes the cut out.
-        if (AppSettings.karaokeEnabled.value && karaokeSongId != null && mediaItem?.mediaId != karaokeSongId) {
-            AppSettings.karaokeEnabled.value = false
-        }
-        syncKaraoke()
         syncBoundedContextCursor(exoPlayer, mediaItem)
         if (boundedContextWindow != null && !ListenTogether.state.value.inParty) {
             saveBoundedContextSnapshot(exoPlayer)
@@ -6466,8 +6193,7 @@ class PlaybackService : MediaLibraryService() {
         // reads as the transition having broken rather than as a track quietly
         // getting better. This is the one delay on this path, and it is why the
         // blanket one above it could go: a hold measured from the track's own
-        // start never covered this case anyway, since an Automix hands over at a
-        // cue point that can be well past it.
+        // start never covered this case anyway.
         //
         // Keyed off when a transition last ended rather than off whether the
         // loop above actually waited, so the same grace covers an upgrade
@@ -6571,34 +6297,6 @@ class PlaybackService : MediaLibraryService() {
                 scope.launch {
                     firstPass?.join()
                     lookForBetterCopy(player)
-                }
-            }
-            // The opening again, this time sized for Automix rather than for
-            // a container header.
-            //
-            // An upgraded rendition is only ever fetched from the swap point
-            // onward, so its first seconds are the one region nothing downloads
-            // on its own — [UPGRADE_HEADER_BYTES] covers the header and stops
-            // well short of enough *audio* to measure. A megabyte of lossless is
-            // four seconds, against the twelve the analyzer needs, so a track
-            // that upgrades early could never be analysed from any rendition:
-            // the lossless copy had no audio at its head and the copy it
-            // replaced was discarded.
-            //
-            // After the swap and off the main thread, because nothing waits on
-            // it — the upgrade is already audible and this only decides whether
-            // the *next* transition can be a real mix.
-            //
-            // Which in a party it cannot be: the transition there is the plain
-            // one everybody moves through together, and nothing is analysed for
-            // it — see [CrossfadeController] and
-            // [com.music.bitchord.playback.smart.TrackAnalyzer]. This is the one
-            // fetch Automix makes that neither of those two gates, and a
-            // megabyte pulled for an analysis that will not run is a megabyte
-            // taken off the connection the party is syncing over.
-            if (!ListenTogether.state.value.inParty && !StreamContainer.isManifest(stream.url)) {
-                launch(Dispatchers.IO) {
-                    AudioCache.warmRange(Uri.parse(upgradedUri), 0, ANALYSIS_HEAD_BYTES)
                 }
             }
         }
@@ -7902,13 +7600,12 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * Lets go of what an addon or module served that cannot be kept — a partial
-     * file, an upgrade's rendition, a manifest — and whatever Automix
-     * downloaded only to analyse, for tracks the queue has moved past. A whole
-     * addon file stays; see [AudioCache.dropForeignEntries].
+     * file, an upgrade's rendition, a manifest — for tracks the queue has
+     * moved past. A whole addon file stays; see [AudioCache.dropForeignEntries].
      *
      * Delayed so a crossfade has finished with the outgoing track, and a
      * run of skips collapses into one pass. The tracks around the playhead
-     * are kept: they may still be read, seeked through or analysed.
+     * are kept: they may still be read or seeked through.
      */
     private fun scheduleForeignCachePurge() {
         foreignCachePurgeJob?.cancel()
@@ -8268,8 +7965,8 @@ class PlaybackService : MediaLibraryService() {
      *
      * Tells [DirectSourceGate] what is audible, then opens the next track once
      * the playing one is within [DirectSourceGate.WINDOW_MS] of its transition.
-     * That is the crossfade or Automix start when one is planned, otherwise the
-     * end of the file. Opening it releases ExoPlayer's own preparation of the
+     * That is the crossfade start when one is planned, otherwise the end of
+     * the file. Opening it releases ExoPlayer's own preparation of the
      * next item and starts [AudioCache.prefetchDirect].
      *
      * Only while playing, and only once the playhead has run on its own for
@@ -8505,9 +8202,8 @@ class PlaybackService : MediaLibraryService() {
     private fun silenceSkippingRenderers(
         spatial: SpatialAudioProcessor,
         equalizer: EqualizerProcessor,
-        transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
-        karaoke: KaraokeProcessor,
+        isPlayerA: Boolean,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -8580,26 +8276,17 @@ class PlaybackService : MediaLibraryService() {
                 )
                 .build()
 
-            // Transition filtering last of the three: widening is a
-            // property of the track, and a bass swap that ran before it
-            // would have its own low end fed back in by the crossfeed —
-            // or, once the equaliser is in the chain, by whatever the
-            // listener's low band was set to. The equaliser sits between
-            // them for the same reason: it belongs to the listener and
-            // the whole session, while the transition filter belongs to
-            // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke)
+            val dspChain = DspChain(spatial, equalizer, loudness)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
                 enableFloatOutput = enableFloatOutput,
                 preferredOutputEncodingProvider = { format -> resolvePreferredOutputEncoding(format) },
-                // Which of the two sinks the listener can hear, told by the
-                // role its transition filter currently holds — [activeFilter]
-                // and [spareFilter] trade places at every handoff. Only the
-                // audible one writes telemetry, so the idle player's reset
-                // cannot publish "not exact" over the playing track's verdict.
-                isAudible = { transition === activeFilter },
+                // Which of the two sinks the listener can hear, told by
+                // [activeIsA], which flips at every handoff. Only the audible
+                // one writes telemetry, so the idle player's reset cannot
+                // publish "not exact" over the playing track's verdict.
+                isAudible = { activeIsA == isPlayerA },
             )
             // In front of everything above: a track the bit-perfect output can
             // carry skips the DSP chain and Media3's sink altogether.
@@ -8837,22 +8524,19 @@ class PlaybackService : MediaLibraryService() {
         oldActive.removeAnalyticsListener(formatListener)
 
         configuredFloatOutput = enableFloat
-        activeFilter = transitionFilterA
-        spareFilter = transitionFilterB
+        activeIsA = true
         val newActive = buildPlayer(
             spatialAudioProcessorA,
             equalizerProcessorA,
-            transitionFilterA,
             loudnessA,
-            karaokeA,
+            isPlayerA = true,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
             spatialAudioProcessorB,
             equalizerProcessorB,
-            transitionFilterB,
             loudnessB,
-            karaokeB,
+            isPlayerA = false,
             ownsSession = false,
         )
         player = newActive
@@ -8946,20 +8630,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun observeSettings() {
-        scope.launch {
-            AppSettings.autoMixArtwork.collect {
-                if (autoMixArtworkGeneration?.let { !allowsAnyAutoMixArtwork(it) } == true) {
-                    autoMixArtworkJob?.cancel()
-                    autoMixArtworkGeneration = null
-                }
-                discardBlockedAutoMixAmbient { allowsAutoMixArtwork(it) }
-            }
-        }
-        scope.launch {
-            AppSettings.smartFadeEnabled.collect { enabled ->
-                if (!enabled) crossfade?.cancelAutoMixVisual()
-            }
-        }
         scope.launch {
             // The watch keeps its own copy of the switch from the now-playing
             // item, so push a fresh one when it changes rather than waiting
@@ -9670,7 +9340,6 @@ class PlaybackService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
         if (AppSettings.stopOnTaskRemoved.value) {
-            crossfade?.cancelAutoMixVisual()
             // A receiver left playing with nothing on the phone to drive it
             // would run out its few queued tracks and stop on its own anyway;
             // better to say so now than leave the TV on a casting screen.
@@ -9686,7 +9355,6 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(carConnectionReceiver) }
         runCatching { unregisterReceiver(screenStateReceiver) }
-        crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null
         queueUndoMutationSettled = null
@@ -9721,7 +9389,6 @@ class PlaybackService : MediaLibraryService() {
         smartBufferJob = null
         smartBufferFor = null
         smartBufferUri = null
-        trackAnalyzer.release()
         loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never
@@ -10300,7 +9967,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun pause() {
             if (lockedTransport(false)) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             onManualPlaybackState(false)
             if (cast.active) {
                 cast.pause()
@@ -10313,7 +9980,6 @@ class PlaybackService : MediaLibraryService() {
         // is the listener's own business, and the lifecycle paths that call it
         // are not asking to move the party.
         override fun stop() {
-            crossfade.cancelAutoMixVisual()
             if (locked()) { super.stop(); return }
             onUserIntent()
             onManualPlaybackState(false)
@@ -10352,7 +10018,7 @@ class PlaybackService : MediaLibraryService() {
                 if (playWhenReady) explainLockedPlay()
                 return
             }
-            if (playWhenReady) onUserIntent() else onAutoMixInterruptingIntent()
+            if (playWhenReady) onUserIntent() else onUserIntent()
             onManualPlaybackState(playWhenReady)
             if (playWhenReady && deferPlayToParty()) return
             if (cast.active) {
@@ -10362,17 +10028,12 @@ class PlaybackService : MediaLibraryService() {
             super.setPlayWhenReady(playWhenReady)
         }
 
-        private fun onAutoMixInterruptingIntent() {
-            crossfade.cancelAutoMixVisual()
-            onUserIntent()
-        }
-
         // The playhead belongs to the party while locked: it goes where the
         // host puts it, and a local seek would only be dragged back by the next
         // reconcile anyway.
         override fun seekTo(positionMs: Long) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             if (cast.active) {
                 cast.seekTo(positionMs)
                 return
@@ -10382,7 +10043,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekBack() {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             if (cast.active) {
                 cast.seekTo(cast.positionMs - seekBackIncrement)
                 return
@@ -10392,7 +10053,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekForward() {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             if (cast.active) {
                 cast.seekTo(cast.positionMs + seekForwardIncrement)
                 return
@@ -10402,7 +10063,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToPrevious() {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             if (cast.active) {
                 castPrevious()
                 return
@@ -10412,7 +10073,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToDefaultPosition() {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             if (cast.active) {
                 cast.seekTo(0L)
                 return
@@ -10422,13 +10083,13 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToDefaultPosition(mediaItemIndex: Int) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.seekToDefaultPosition(mediaItemIndex)
         }
 
         override fun setMediaItems(mediaItems: List<MediaItem>, resetPosition: Boolean) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.setMediaItems(mediaItems, resetPosition)
         }
 
@@ -10438,7 +10099,7 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.setMediaItems(mediaItems, startIndex, startPositionMs)
         }
 
@@ -10451,37 +10112,37 @@ class PlaybackService : MediaLibraryService() {
         // who can reorder it is still choosing the music.
         override fun addMediaItems(index: Int, mediaItems: List<MediaItem>) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.addMediaItems(index, mediaItems)
         }
 
         override fun addMediaItems(mediaItems: List<MediaItem>) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.addMediaItems(mediaItems)
         }
 
         override fun removeMediaItem(index: Int) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.removeMediaItem(index)
         }
 
         override fun removeMediaItems(fromIndex: Int, toIndex: Int) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.removeMediaItems(fromIndex, toIndex)
         }
 
         override fun moveMediaItem(currentIndex: Int, newIndex: Int) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.moveMediaItem(currentIndex, newIndex)
         }
 
         override fun moveMediaItems(fromIndex: Int, toIndex: Int, newIndex: Int) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.moveMediaItems(fromIndex, toIndex, newIndex)
         }
 
@@ -10491,13 +10152,13 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: List<MediaItem>,
         ) {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.replaceMediaItems(fromIndex, toIndex, mediaItems)
         }
 
         override fun clearMediaItems() {
             if (refused()) return
-            onAutoMixInterruptingIntent()
+            onUserIntent()
             super.clearMediaItems()
         }
 
@@ -12204,8 +11865,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private companion object {
-        /** How often Karaoke's masks hear the playhead and its button its status. */
-        const val KARAOKE_TICK_MS = 250L
 
         const val MEDIA_ROOT_ID = "root"
         const val MEDIA_RECENTS_ID = "recents"
@@ -12243,7 +11902,7 @@ class PlaybackService : MediaLibraryService() {
         const val FAILURE_MEMO_MS = 15_000L
         /** See [scheduleForeignCachePurge]: comfortably past the longest crossfade. */
         const val FOREIGN_CACHE_PURGE_DELAY_MS = 30_000L
-        /** How many upcoming tracks [scheduleForeignCachePurge] leaves alone for read-ahead and Automix. */
+        /** How many upcoming tracks [scheduleForeignCachePurge] leaves alone for read-ahead. */
         const val FOREIGN_CACHE_KEEP_AHEAD = 3
         const val MEDIA_DOWNLOADS_ID = "downloads"
         const val MEDIA_LOCAL_MUSIC_ID = "local_music"
@@ -12385,10 +12044,9 @@ class PlaybackService : MediaLibraryService() {
         /**
          * Longest an upgrade waits on a crossfade before giving up and
          * checking once more, authoritatively, right at the swap point. Well
-         * past the longest transition either mode plans — 12s for a manual
-         * crossfade, or a Automix's own beat-bounded overlap, plus its arm
-         * lead — so this is a guard against something stuck, not a limit
-         * expected to bind in the ordinary case.
+         * past the longest crossfade planned — 12s, plus its arm lead — so
+         * this is a guard against something stuck, not a limit expected to
+         * bind in the ordinary case.
          */
         const val UPGRADE_CROSSFADE_WAIT_TIMEOUT_MS = 20_000L
 
@@ -12484,13 +12142,6 @@ class PlaybackService : MediaLibraryService() {
         const val MIN_SHORT_TRACK_BYTES_PER_SECOND = 4_000L
         const val MIN_SHORT_TRACK_BYTES = 16L * 1024
 
-        /**
-         * Opening fetched after an upgrade so the track stays analysable. Four
-         * megabytes is a little over twelve seconds of lossless — the shortest
-         * window Automix's head pass accepts — and many times that for a
-         * compressed rendition, which simply finishes sooner.
-         */
-        const val ANALYSIS_HEAD_BYTES = 4L * 1024 * 1024
 
         /**
          * The audition's own buffer, in time and in bytes.

@@ -309,8 +309,8 @@ private class ShareAudio(val factory: DataSource.Factory, val uri: Uri, val time
  * and the player fetches first — rather than from whichever stream playback
  * settled on: Direct Source Stream's addon file, JioSaavn, a lossless upgrade.
  * A YouTube track reads its own; an addon or JioSaavn row (and a file on the
- * device) is matched to its YouTube recording first, the way Automix's analysis
- * is, and has no audio when nothing matches. See [AudioCache.opusShareSource].
+ * device) is matched to its YouTube recording first, and has no audio when
+ * nothing matches. See [AudioCache.opusShareSource].
  */
 private suspend fun shareOpusFor(song: Song): Pair<DataSource.Factory, Uri>? {
     val id = youTubeIdOf(song) ?: return null

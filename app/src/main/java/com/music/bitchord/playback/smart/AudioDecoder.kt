@@ -33,17 +33,13 @@ import java.nio.ByteOrder
 import kotlin.math.max
 
 /**
- * Decodes a region of a cached track to mono float PCM, for [TrackAnalyzer].
+ * Decodes a region of a cached track to mono float PCM, for version
+ * alignment.
  *
- * Only a region: a transition only ever reads the tail of the outgoing track
- * and the head of the incoming one, not either track in full, and decoding a
- * whole album's worth of audio to analyse thirty seconds of it would cost
- * battery for nothing.
- *
- * Everything here is best-effort. A codec that will not configure, a
+ * Only a region: alignment reads the opening of each cut, not either track in
+ * full. Everything here is best-effort. A codec that will not configure, a
  * container Android cannot parse, a region past the end — all return null,
- * and the caller falls back to no analysis, which the transition policy
- * already handles as its bottom rung.
+ * and the caller falls back to no alignment.
  */
 object AudioDecoder {
 
@@ -52,45 +48,6 @@ object AudioDecoder {
 
     /** Decoded mono PCM at the container's own sample rate; the caller resamples. */
     data class Pcm(val samples: FloatArray, val sampleRate: Double)
-
-    /**
-     * Decoded planar stereo PCM at the container's own sample rate.
-     *
-     * Planar rather than interleaved because the only consumer is the vocal
-     * front end, which wants one array per channel; a mono source is widened
-     * by sharing the same samples on both sides, which is what the model was
-     * trained to see for centre-panned material anyway.
-     */
-    data class StereoPcm(val left: FloatArray, val right: FloatArray, val sampleRate: Double)
-
-    /**
-     * Reads the audio duration a fully-cached container advertises, without
-     * decoding it. Queue metadata isn't always trustworthy, so this is the
-     * fallback [TrackAnalyzer] reaches for when a track's own duration is
-     * missing or non-finite.
-     */
-    fun containerDurationSeconds(source: MediaDataSource): Double? {
-        val extractor = MediaExtractor()
-        return try {
-            extractor.setDataSource(source)
-            (0 until extractor.trackCount)
-                .mapNotNull { index ->
-                    val format = extractor.getTrackFormat(index)
-                    val mime = format.getString(MediaFormat.KEY_MIME) ?: return@mapNotNull null
-                    if (!mime.startsWith("audio/") || !format.containsKey(MediaFormat.KEY_DURATION)) {
-                        return@mapNotNull null
-                    }
-                    format.getLong(MediaFormat.KEY_DURATION).takeIf { it > 0 }?.div(1_000_000.0)
-                }
-                .maxOrNull()
-                ?.takeIf { it.isFinite() && it > 0 }
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not read duration from cached media", error)
-            null
-        } finally {
-            runCatching { extractor.release() }
-        }
-    }
 
     /**
      * Decodes [startSeconds] to [endSeconds] of [source], downmixed to mono at
@@ -102,10 +59,7 @@ object AudioDecoder {
      * so frame indices still map to true track times.
      *
      * [abort] is polled once per pass of the decode loop; answering true
-     * abandons the decode as if it had failed. A whole-track decode is the
-     * longest single thing analysis does, and it holds tens of megabytes of
-     * PCM while it runs, so the caller that no longer wants the answer wants
-     * it stopped rather than merely ignored.
+     * abandons the decode as if it had failed.
      */
     fun decodeRegion(
         source: MediaDataSource,
@@ -119,44 +73,6 @@ object AudioDecoder {
         } ?: return null
         return Pcm(flatten(chunks), decoded.first) to decoded.second
     }
-
-    /**
-     * As [decodeRegion], but keeping the two channels apart.
-     *
-     * Only the vocal front end needs this: open-unmix was trained on stereo,
-     * and handing it a duplicated mono mix throws away the very stereo
-     * information it uses to tell a centred vocal from the instruments
-     * around it.
-     */
-    fun decodeRegionStereo(
-        source: MediaDataSource,
-        startSeconds: Double,
-        endSeconds: Double,
-        abort: () -> Boolean = { false },
-    ): Pair<StereoPcm, Double>? {
-        val left = ArrayList<FloatArray>()
-        val right = ArrayList<FloatArray>()
-        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, _ ->
-            toStereo(buffer, info, channels, left, right)
-        } ?: return null
-        return StereoPcm(flatten(left), flatten(right), decoded.first) to decoded.second
-    }
-
-    /**
-     * As [decodeRegion], but handing each decoded mono chunk to [onChunk] instead
-     * of keeping it, so a caller that only reduces the audio never holds the
-     * region. Returns the output rate paired with the region's real start.
-     */
-    fun streamRegion(
-        source: MediaDataSource,
-        startSeconds: Double,
-        endSeconds: Double,
-        abort: () -> Boolean = { false },
-        onChunk: (samples: FloatArray, atSeconds: Double, sampleRate: Int) -> Unit,
-    ): Pair<Double, Double>? =
-        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
-            onChunk(toMono(buffer, info, channels), info.presentationTimeUs / 1_000_000.0, rate)
-        }
 
     /** Concatenates the decoded chunks into one contiguous buffer. */
     private fun flatten(chunks: List<FloatArray>): FloatArray {
@@ -173,9 +89,7 @@ object AudioDecoder {
      * Runs the decode loop, handing each output buffer to [onBuffer], and
      * returns the output sample rate paired with the region's real start.
      *
-     * Shared by the mono and stereo entry points so there is one dequeue loop
-     * to get right rather than two that can drift apart; all that differs
-     * between them is how a buffer is reduced, which is what [onBuffer] owns.
+     * [onBuffer] owns how each output buffer is reduced.
      */
     private fun decodeRaw(
         source: MediaDataSource,
@@ -306,42 +220,6 @@ object AudioDecoder {
             mono[index] = (sum / safeChannels.toFloat()) / 32768f
         }
         return mono
-    }
-
-    /**
-     * Splits one 16-bit PCM output buffer into planar left/right float in
-     * [-1, 1], appending each to its own accumulator.
-     *
-     * A mono source is widened by giving both sides the same samples, and
-     * anything above two channels keeps only the first two: the model's input
-     * is stereo, and a downmix of a 5.1 track would put the centre channel —
-     * where the vocal usually is — into both sides at half level, which is
-     * the opposite of helpful for telling a vocal apart from the bed.
-     */
-    private fun toStereo(
-        buffer: ByteBuffer,
-        info: MediaCodec.BufferInfo,
-        channels: Int,
-        left: MutableList<FloatArray>,
-        right: MutableList<FloatArray>,
-    ) {
-        val safeChannels = max(1, channels)
-        val shorts = buffer.duplicate().apply {
-            order(ByteOrder.LITTLE_ENDIAN)
-            position(info.offset)
-            limit(info.offset + info.size)
-        }.asShortBuffer()
-        val frames = shorts.remaining() / safeChannels
-        val leftChunk = FloatArray(frames)
-        val rightChunk = FloatArray(frames)
-        val frame = ShortArray(safeChannels)
-        for (index in 0 until frames) {
-            shorts.get(frame, 0, safeChannels)
-            leftChunk[index] = frame[0] / 32768f
-            rightChunk[index] = (if (safeChannels > 1) frame[1] else frame[0]) / 32768f
-        }
-        left += leftChunk
-        right += rightChunk
     }
 
     private fun MediaFormat.intOrNull(key: String): Int? = if (containsKey(key)) getInteger(key) else null

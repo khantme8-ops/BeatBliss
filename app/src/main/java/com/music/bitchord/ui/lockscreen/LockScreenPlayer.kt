@@ -785,7 +785,8 @@ private fun LockScreenChrome(
                 }
                 QuickAction(
                     icon = painterResource(R.drawable.ic_logo),
-                    iconSize = DpSize(28.dp, 18.dp),
+                    iconSize = DpSize(24.dp, 24.dp),
+                    untinted = true,
                     contentDescription = stringResource(R.string.lock_screen_open_app),
                     active = false,
                     haze = haze,
@@ -1056,6 +1057,8 @@ private fun QuickAction(
     active: Boolean,
     haze: HazeState,
     onClick: () -> Unit,
+    /** The app logo keeps its own colours; glyphs take the glass ink. */
+    untinted: Boolean = false,
 ) {
     Box(
         Modifier
@@ -1078,7 +1081,11 @@ private fun QuickAction(
         Icon(
             painter = icon,
             contentDescription = contentDescription,
-            tint = if (active) Color.Black else VibrantChromeInk,
+            tint = when {
+                untinted -> Color.Unspecified
+                active -> Color.Black
+                else -> VibrantChromeInk
+            },
             modifier = Modifier.size(iconSize).vibrantChrome(!active),
         )
     }

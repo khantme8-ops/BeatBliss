@@ -37,8 +37,8 @@ data class BestPartStart(val startMs: Long, val source: Source) {
  *
  * ## Why not listen to the song
  *
- * The app could decode a track and look for the loud, sung stretch, and Automix
- * already has the machinery. The Replay year story needs this for a dozen songs
+ * The app could decode a track and look for the loud, sung stretch. The
+ * Replay year story needs this for a dozen songs
  * at the moment it opens, though, and decoding a dozen songs to find out where to
  * start a fifteen-second clip is a lot of battery and data for a guess. The
  * "Most replayed" curve is a better answer anyway: it is not where the song is

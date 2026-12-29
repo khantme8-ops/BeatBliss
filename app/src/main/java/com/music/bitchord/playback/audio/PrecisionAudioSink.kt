@@ -20,7 +20,7 @@ import java.nio.ByteOrder
  *
  * Architecture:
  * - In Precision Mode (for all supported linear PCM sources):
- *   decoder PCM -> PcmBoundary.decode -> AudioBlock (Float32) -> DspChain (Spatial -> EQ -> Transition)
+ *   decoder PCM -> PcmBoundary.decode -> AudioBlock (Float32) -> DspChain (Spatial -> EQ -> Loudness)
  *   -> PcmBoundary.encode -> delegate [DefaultAudioSink].
  *   Internal DSP precision and AudioTrack output precision are independent:
  *   - Float-capable route ([enableFloatOutput] is true and the delegate opens float natively):
@@ -128,15 +128,6 @@ class PrecisionAudioSink(
      */
     private var streaming = false
 
-    /**
-     * End of the last block the DSP chain processed, in the renderer's
-     * timebase — the same one [getCurrentPositionUs] answers in, so the gap
-     * between the two is how far ahead of the speaker the chain is running.
-     */
-    private var processedEndUs: Long = C.TIME_UNSET
-
-    /** The output stream offset the renderer last set, so a block's own track time can be told (Karaoke). */
-    private var streamOffsetUs = 0L
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         val format = audioSinkConfig.format
@@ -342,11 +333,7 @@ class PrecisionAudioSink(
                 }
             }
 
-            val trackBlockUs = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
-
             // Process normalized Float32 samples through custom DSP chain
-            dspChain.karaoke.blockTrackUs =
-                if (trackBlockUs == C.TIME_UNSET) C.TIME_UNSET else trackBlockUs - streamOffsetUs
             dspChain.process(audioBlock)
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
@@ -360,9 +347,6 @@ class PrecisionAudioSink(
             outputByteBuffer.flip()
 
             val blockTimeUs = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
-            if (blockTimeUs != C.TIME_UNSET && configuredSampleRate > 0) {
-                processedEndUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
-            }
             // The access-unit count describes the whole decoder buffer, so it is
             // reported once, on the first piece of it.
             val blockAccessUnits = if (framesEmittedForInput == 0L) encodedAccessUnitCount else 0
@@ -408,32 +392,11 @@ class PrecisionAudioSink(
      */
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
         if (streaming) dspChain.onStreamBoundary()
-        streamOffsetUs = outputStreamOffsetUs
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }
 
-    /**
-     * Passed straight through, noting on the way how far the DSP chain is
-     * running ahead of it — see
-     * [com.music.bitchord.playback.TransitionFilterProcessor.leadUs]. The
-     * renderer polls this on every clock tick, so the lead stays current for
-     * free.
-     */
-    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
-        val delegatePosition = super.getCurrentPositionUs(sourceEnded)
-        if (delegatePosition == AudioSink.CURRENT_POSITION_NOT_SET) return delegatePosition
-        val position = delegatePosition
-        val processed = processedEndUs
-        if (processed != C.TIME_UNSET) {
-            dspChain.transition.leadUs = (processed - position).coerceAtLeast(0L)
-        }
-        // Karaoke holds the audio back a fixed amount; the player is told what is heard.
-        return position - dspChain.karaoke.latencyUs
-    }
 
     override fun flush() {
-        processedEndUs = C.TIME_UNSET
-        dspChain.transition.leadUs = 0L
         streaming = false
         outputByteBuffer.clear()
         outputByteBuffer.flip()
@@ -449,8 +412,6 @@ class PrecisionAudioSink(
     }
 
     override fun reset() {
-        processedEndUs = C.TIME_UNSET
-        dspChain.transition.leadUs = 0L
         streaming = false
         processCounter = 0L
         outputByteBuffer.clear()

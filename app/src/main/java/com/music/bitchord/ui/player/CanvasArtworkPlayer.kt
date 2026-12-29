@@ -151,7 +151,6 @@ internal fun AndroidCanvasArtworkPlayer(
     portraitRevealBounds: IntSize = IntSize.Zero,
     /** Fades a full-player portrait clip away as the existing sleeve collapses. */
     presentationAlpha: () -> Float = { 1f },
-    organicReveal: CanvasOrganicReveal? = null,
     /** Fires once the clip has an actual frame on screen, and again if it drops back to none. */
     onRenderedChanged: (Boolean) -> Unit = {},
     /** A single frame off the playing clip, for callers that want to re-tint around it. */
@@ -499,11 +498,8 @@ internal fun AndroidCanvasArtworkPlayer(
     // it is. Zeroed on the way out, or a caller would be left holding something
     // hidden behind a clip that is no longer mounted.
     val reportCover by rememberUpdatedState(onCoverChanged)
-    // Standby reports readiness, not coverage. Its callers ignore coverage until
-    // promotion; do not create a second observer of every reveal sample.
-    val reportsCover = organicReveal == null
-    LaunchedEffect(reportsCover) {
-        if (reportsCover) snapshotFlow { alpha * currentPresentationAlpha() }.collect { reportCover(it) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { alpha * currentPresentationAlpha() }.collect { reportCover(it) }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -515,8 +511,6 @@ internal fun AndroidCanvasArtworkPlayer(
         }
     }
 
-    val reducedMotion = if (organicReveal?.allowSpatialMask == true) AppSettings.reduceAnimation.collectAsState() else null
-    val systemMotion = if (organicReveal?.allowSpatialMask == true) rememberCoroutineScope().coroutineContext[MotionDurationScale] else null
     AndroidView(
         factory = { viewContext ->
             val texture = TextureView(viewContext).apply {
@@ -624,8 +618,6 @@ internal fun AndroidCanvasArtworkPlayer(
                 // recomposing the player around it.
                 alpha * presentationAlpha()
             }
-            val progress = organicReveal?.progress?.invoke() ?: 1f
-            val outgoingStill = organicReveal?.outgoingStill
             // Only when something they are made of has changed. The fade above
             // re-runs this block on every frame of a collapse or of the player
             // closing into the mini player, and each pass built a fresh matrix,
@@ -634,33 +626,17 @@ internal fun AndroidCanvasArtworkPlayer(
             if (applied.transformDiffers(clipAspect, contentMode, alignPortraitTop, view.width, view.height)) {
                 view.applyContentTransform(clipAspect, contentMode, alignPortraitTop)
             }
-            val masked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val fadeChanged = applied.fadeDiffers(bottomFade, bounds, bottomFadeEndPx, edgeFade)
-                if (fadeChanged) frame.updateBottomFade(bottomFade, bounds, bottomFadeEndPx, edgeFade)
-                val generation = organicReveal?.generation?.takeIf {
-                    organicReveal.allowSpatialMask && nowPlaying && visibility > 0f &&
-                        reducedMotion?.value != true && systemMotion?.scaleFactor != 0f
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    frame.applyOrganicReveal(view, generation, progress, fadeChanged, outgoingStill)
-                } else {
-                    if (fadeChanged) view.setRenderEffect(frame.bottomEffect)
-                    false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (applied.fadeDiffers(bottomFade, bounds, bottomFadeEndPx, edgeFade)) {
+                    frame.updateBottomFade(bottomFade, bounds, bottomFadeEndPx, edgeFade)
+                    view.setRenderEffect(frame.bottomEffect)
                 }
             } else {
                 frame.fadeFraction = bottomFade
                 frame.fadeEndPx = bottomFadeEndPx
                 frame.edgeFade = edgeFade
-                false
             }
-            // Texture paint keeps hidden standby traversable so it can latch a frame.
-            // Only readiness/presentation goes here when the shader supplies coverage.
-            val opacity = when {
-                outgoingStill != null -> if (masked) alpha * outgoingStill.presentationAlpha() else visibility
-                masked -> visibility
-                else -> visibility * progress
-            }
-            if (nowPlaying) frame.setTextureOpacity(view, opacity) else view.alpha = opacity
+            if (nowPlaying) frame.setTextureOpacity(view, visibility) else view.alpha = visibility
         },
         modifier = modifier.onSizeChanged { bounds = it },
     )
@@ -956,17 +932,6 @@ private class FadingBottomFrame(context: Context) : FrameLayout(context) {
     var bottomEffect: RenderEffect? = null
         private set
     private var textureOpacity = 0
-    private var reveal: LiveAutoMixMask? = null
-    private var revealFailed = false
-    private var revealProgress = 0f
-    private var revealBounds = IntSize.Zero
-    private var revealGeneration: Long? = null
-    private var outgoingMask: OutgoingStillRevealMask? = null
-    private var outgoingMaskFailed = false
-    private var stillBounds = IntSize.Zero
-    private var stillFraction = 0f
-    private var stillShader: LinearGradient? = null
-    private var outgoingEffectApplied = false
 
     @RequiresApi(Build.VERSION_CODES.S)
     fun updateBottomFade(fraction: Float, bounds: IntSize, endPx: Float?, edge: EdgeFade?) {
@@ -978,90 +943,6 @@ private class FadingBottomFrame(context: Context) : FrameLayout(context) {
                 BlendMode.DST_IN,
             )
         }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun applyOrganicReveal(
-        view: TextureView,
-        generation: Long?,
-        progress: Float,
-        fadeChanged: Boolean,
-        outgoingStill: CanvasStillRevealTarget?,
-    ): Boolean {
-        val bounds = IntSize(view.width, view.height)
-        if (generation == null || !view.isHardwareAccelerated || !(progress > 0f && progress < 1f) ||
-            bounds.width <= 0 || bounds.height <= 0
-        ) {
-            restoreBottomEffect(view, fadeChanged)
-            return false
-        }
-        if (outgoingStill != null) {
-            if (outgoingMaskFailed || !stillRevealMaskAvailable() || outgoingStill.bounds.width != bounds.width ||
-                outgoingStill.bounds.height !in 1..bounds.height
-            ) {
-                restoreBottomEffect(view, fadeChanged)
-                return false
-            }
-            val stillChanged = stillBounds != outgoingStill.bounds || stillFraction != outgoingStill.bottomFade
-            if (stillChanged) {
-                stillBounds = outgoingStill.bounds
-                stillFraction = outgoingStill.bottomFade
-                stillShader = createBottomFade(stillFraction, stillBounds, null)
-            }
-            val feather = stillShader
-            if (feather == null) {
-                restoreBottomEffect(view, fadeChanged)
-                return false
-            }
-            if (!fadeChanged && !stillChanged && outgoingEffectApplied &&
-                progress == revealProgress && bounds == revealBounds && generation == revealGeneration
-            ) return true
-            return runCatching {
-                val mask = outgoingMask ?: OutgoingStillRevealMask().also { outgoingMask = it }
-                view.setRenderEffect(
-                    mask.effect(stillBounds.width.toFloat(), stillBounds.height.toFloat(), progress, generation, bottomShader, feather),
-                )
-                outgoingEffectApplied = true
-                revealProgress = progress
-                revealBounds = bounds
-                revealGeneration = generation
-                true
-            }.getOrElse {
-                outgoingMaskFailed = true
-                restoreBottomEffect(view, fadeChanged)
-                false
-            }
-        }
-        if (revealFailed) {
-            restoreBottomEffect(view, fadeChanged)
-            return false
-        }
-        if (!fadeChanged && !outgoingEffectApplied && progress == revealProgress &&
-            bounds == revealBounds && generation == revealGeneration
-        ) return true
-        return runCatching {
-            val mask = reveal ?: LiveAutoMixMask().also { reveal = it }
-            // Bind to the RenderNode that records drawTextureLayer, preserving its
-            // existing bottom gradient without an intermediate image filter.
-            view.setRenderEffect(mask.effect(bounds.width.toFloat(), bounds.height.toFloat(), progress, generation, bottomShader))
-            outgoingEffectApplied = false
-            revealProgress = progress
-            revealBounds = bounds
-            revealGeneration = generation
-            true
-        }.getOrElse {
-            revealFailed = true
-            restoreBottomEffect(view, fadeChanged)
-            false
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun restoreBottomEffect(view: TextureView, fadeChanged: Boolean) {
-        if (revealProgress == 0f && !fadeChanged) return
-        view.setRenderEffect(bottomEffect)
-        revealProgress = 0f
-        outgoingEffectApplied = false
     }
 
     fun setTextureOpacity(view: TextureView, opacity: Float) {
@@ -1172,7 +1053,7 @@ internal fun mimeTypeOf(url: String): String? {
     }
 }
 
-/** Shared by the displayed clip and the AutoMix standby; silent and no audio focus. */
+/** The displayed clip's decoder; silent and no audio focus. */
 internal fun newCanvasDecoder(context: Context): ExoPlayer {
     val player = ExoPlayer.Builder(context)
         .setMediaSourceFactory(
@@ -1231,7 +1112,6 @@ private fun AndroidCanvasVideoContents(spec: CanvasVideoSpec, modifier: Modifier
         onAspectRatioChanged = spec.onAspectRatioChanged,
         portraitRevealBounds = spec.portraitRevealBounds,
         presentationAlpha = spec.presentationAlpha,
-        organicReveal = spec.organicReveal,
         onRenderedChanged = spec.onRenderedChanged,
         onFrameCaptured = spec.onFrameCaptured,
         refreshFrameEveryMs = spec.refreshFrameEveryMs,

@@ -46,8 +46,9 @@ import com.music.bitchord.R
 /**
  * BeatBliss's loading screen, shown over Home for the first moment of a cold
  * launch while the feed loads underneath it. The mark is the real launcher
- * icon artwork ([R.drawable.ic_launcher_foreground], the white doodle on its
- * black tile), never a redrawn note. No developer credit, by request.
+ * icon artwork ([R.drawable.ic_launcher_foreground], the green triangle
+ * and black b on its black tile), never a redrawn note. No developer credit,
+ * by request.
  */
 @Composable
 fun BeatBlissLoadingScreen(modifier: Modifier = Modifier) {
@@ -106,7 +107,7 @@ fun BeatBlissLoadingScreen(modifier: Modifier = Modifier) {
                                 scaleY = scale
                             }
                             .alpha((1f - phase) * 0.5f)
-                            .border(1.dp, Color.White, CircleShape),
+                            .border(1.dp, Color(0xFF20B653), CircleShape),
                     )
                 }
                 // The launcher icon tile itself, popping in.
@@ -118,7 +119,7 @@ fun BeatBlissLoadingScreen(modifier: Modifier = Modifier) {
                             scaleY = pop
                         }
                         .clip(RoundedCornerShape(28.dp))
-                        .background(Color.Black)
+                        .background(Color(0xFF161313))
                         .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(28.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -127,12 +128,12 @@ fun BeatBlissLoadingScreen(modifier: Modifier = Modifier) {
                         contentDescription = "BeatBliss",
                         modifier = Modifier
                             .fillMaxSize()
-                            // The adaptive-icon foreground is drawn with mask
-                            // margins; scale it up so the doodle fills the tile
-                            // the way it does on the home screen.
+                            // The adaptive-icon foreground is scaled into the
+                            // mask safe zone (0.667); undo that so the triangle
+                            // fills the tile the way it does on the home screen.
                             .graphicsLayer {
-                                scaleX = 2f
-                                scaleY = 2f
+                                scaleX = 1.5f
+                                scaleY = 1.5f
                             },
                     )
                 }
