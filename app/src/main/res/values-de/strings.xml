@@ -204,8 +204,6 @@
     <string name="blocking">Blockierend</string>
     <string name="crossfade">Überblendung</string>
     <string name="crossfade_subtitle">Blendet einen Track in den nächsten über</string>
-    <string name="automix">Automix</string>
-    <string name="automix_overview">Automix-Übersicht</string>
     <string name="skip_silence">Stille überspringen</string>
     <string name="skip_silence_subtitle">Kürzt Pausen länger als eine Sekunde</string>
     <string name="skip_silence_float_subtitle">Bei 32-Bit-Float-Ausgabe nicht verfügbar</string>
@@ -695,31 +693,6 @@
     <string name="version_cut_fetching">wird geladen</string>
     <string name="version_cut_measuring">wird analysiert</string>
     <string name="version_cut_aligned">ausgerichtet</string>
-    <string name="automix_enabled_subtitle">Timing und Überblendung jedes Übergangs werden direkt aus den Titeln bestimmt. Schalte dies aus, wenn das Telefon heiß wird oder die Wiedergabe stockt.</string>
-    <string name="automix_disabled_subtitle">Timing und Überblendung von Übergängen erfolgen automatisch, ohne Regler. Die Leistung kann auf langsameren Geräten variieren.</string>
-    <string name="automix_models_downloading">Modelle werden geladen (%1$d MB) … %2$d %%. Bis dahin werden Songs normal überblendet.</string>
-    <string name="automix_model">Automix- und Karaoke-Modelle</string>
-    <string name="automix_model_missing">Nicht alles heruntergeladen. Automix und Karaoke laden, was sie brauchen, wenn du sie einschaltest – oder lade jetzt alles herunter.</string>
-    <string name="automix_model_download">Herunterladen (%1$d MB)</string>
-    <string name="automix_model_ready">Heruntergeladen, belegt %1$d MB auf diesem Gerät.</string>
-    <string name="automix_models_failed">Die Modelle konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
-    <string name="automix_model_delete_title">Automix- und Karaoke-Modelle löschen?</string>
-    <string name="automix_model_delete_warning">Dadurch werden %1$d MB frei und Automix und Karaoke ausgeschaltet. Beim erneuten Einschalten wird das Benötigte wieder geladen.</string>
-    <string name="karaoke_setting">Karaoke</string>
-    <string name="karaoke_setting_subtitle">Ein Mikrofon im Songtext regelt Gesang, Schlagzeug, Bass und Instrumente lauter oder leiser</string>
-    <string name="karaoke_setting_unsupported">Dieses Handy ist nicht schnell genug für Karaoke</string>
-    <string name="karaoke_setting_vocals_only">Ein Mikrofon im Songtext macht den Gesang lauter oder leiser. Für Schlagzeug, Bass und Instrumente braucht es ein schnelleres Handy</string>
-    <string name="karaoke_reason_low_ram">Android stuft dieses Handy als speicherarm ein</string>
-    <string name="karaoke_reason_memory">Arbeitsspeicher: %1$s GB (benötigt %2$d GB)</string>
-    <string name="karaoke_reason_cores">CPU-Kerne: %1$d (benötigt %2$d)</string>
-    <string name="karaoke_reason_32bit">Nur 32-Bit (benötigt 64-Bit)</string>
-    <string name="karaoke_reason_too_slow">Tempo: %1$s× Wiedergabe mit %2$d Threads (benötigt %3$s×)</string>
-    <string name="karaoke_reason_too_slow_untimed">Zu langsam, um mit der Wiedergabe mitzuhalten</string>
-    <string name="karaoke_enable_title">Karaoke einschalten?</string>
-    <string name="karaoke_enable_warning">Automix pausiert, solange Karaoke an ist. Karaoke zerlegt jeden Song beim Abspielen auf deinem Handy, daher kann es heiß werden, und auf Mittelklasse- oder Einsteigerhandys funktioniert es eventuell nicht.</string>
-    <string name="karaoke_enable">Einschalten</string>
-    <string name="advanced_automix">Erweiterter Automix</string>
-    <string name="advanced_automix_subtitle">Mischt wie ein DJ: hält die Beats synchron, setzt jeden Übergang auf den Beat und schneidet zwischen Songs, die nicht zusammenpassen. Keine zusätzliche Verarbeitung.</string>
     <string name="no_lyrics_sources_enabled">Keine. Songtexte werden nicht abgerufen.</string>
     <string name="song_cache_large_subtitle">Behält bis zu %1$s heruntergeladenes Audio auf dem Speicher. Das kann einen spürbaren Teil deines freien Speicherplatzes beanspruchen.</string>
     <string name="song_cache_limit_subtitle">Behält heruntergeladenes Audio auf dem Speicher für sofortiges Springen und Wiederholen</string>
@@ -877,26 +850,15 @@
     <string name="addon_url_description">Füge die URL des Add-ons ein — Stammverzeichnis oder manifest.json.</string>
 
 
-    <string name="automix_mode_balanced">Ausgewogen</string>
-
-    <string name="automix_mode_balanced_subtitle">2 Threads · empfohlene Balance aus Tempo und Akkuverbrauch</string>
-
-    <string name="automix_mode_efficient">Sparsam</string>
-
-    <string name="automix_mode_efficient_subtitle">1 Thread · geringste Wärme und Akkunutzung</string>
-
-    <string name="automix_mode_performance">Leistung</string>
-
-    <string name="automix_mode_performance_subtitle">4 Threads · schnellste Analyse · höherer Akkuverbrauch</string>
 
 
-    <string name="automix_performance">Automix-Leistung</string>
 
-    <string name="automix_performance_subtitle">Legt fest, wie viel CPU die Hintergrundanalyse nutzen darf</string>
-    <string name="automix_same_album">Albumtitel mixen</string>
-    <string name="automix_same_album_subtitle">Auch aufeinanderfolgende Songs desselben Albums überblenden, statt sie lückenlos abzuspielen</string>
 
-    <string name="automix_performance_warning">Höhere Leistung analysiert schneller, verbraucht aber mehr Akku.</string>
+
+
+
+
+
 
     <string name="blur_unfocused_lyrics">Nicht aktive Songtexte weichzeichnen</string>
 
@@ -1623,10 +1585,6 @@
     <string name="drive_backup_row_subtitle">Replay auf all deinen Geräten sichern und synchronisieren</string>
     <string name="drive_over_cellular">Über mobile Daten synchronisieren</string>
     <string name="drive_over_cellular_subtitle">Wenn aus, warten automatische Synchronisierungen auf WLAN</string>
-    <string name="automix_art_transition">Cover-Übergang</string>
-    <string name="automix_art_transition_subtitle">Blendet Cover während AutoMix sanft zwischen Titeln über.</string>
-    <string name="automix_mini_art_transition">Cover-Übergang im Mini-Player</string>
-    <string name="automix_mini_art_transition_subtitle">Zeigt Cover-Übergänge im Mini-Player während AutoMix.</string>
     <string name="show_best_part">Schaltfläche „Bester Teil“</string>
     <string name="show_best_part_subtitle">Eine Schaltfläche auf dem Cover, die zur meistwiederholten Stelle des Songs springt</string>
     <string name="replay_year_open">Dein Replay %1$s öffnen</string>

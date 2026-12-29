@@ -6,11 +6,8 @@
     <string name="audio_output">خروجی صدا</string>
     <string name="audio_output_playing">در حال پخش در اینجا</string>
     <string name="audio_pipeline">مسیر پردازش صدا</string>
-    <string name="automix_analysis_status">اتومیکس · این آهنگ: %1$s · بعدی: %2$s</string>
-    <string name="automix_not_supported_video">اتومیکس برای آهنگ‌های ویدیویی پشتیبانی نمی‌شود</string>
     <string name="best_part">بهترین بخش</string>
     <string name="best_part_description">پرش به بهترین بخش آهنگ</string>
-    <string name="automix_stopped_in_party">اتومیکس: در حالت گوش دادن هم‌زمان متوقف شد</string>
     <string name="autoplay">پخش خودکار</string>
     <string name="autoplay_empty_description">پخش موسیقی‌های مشابه ادامه می‌یابد</string>
     <string name="autoplay_off">پخش خودکار خاموش</string>
@@ -126,11 +123,6 @@
     <string name="shuffle_on">پخش تصادفی روشن</string>
     <string name="stereo">استریو</string>
     <string name="translate_lyrics">ترجمهٔ متن آهنگ</string>
-    <string name="karaoke_start">هم‌خوانی: کم کردن صدای خواننده</string>
-    <string name="karaoke_stop">توقف هم‌خوانی</string>
-    <string name="karaoke_preparing">در حال آماده‌سازی صدای خواننده</string>
-    <string name="karaoke_not_on_output">کارائوکه نمی‌تواند صدا را در این خروجی تغییر دهد</string>
-    <string name="karaoke_failed">کارائوکه نتوانست این آهنگ را پردازش کند</string>
     <string name="translating_lyrics_to">در حال ترجمه به %1$s…</string>
     <string name="up_next">در ادامه</string>
     <string name="upgrading_quality">در حال ارتقای کیفیت</string>
@@ -287,7 +279,6 @@
     <string name="mix_view_one_bar">۱ میزان</string>
     <string name="mix_view_seconds">%1$d ثانیه</string>
     <string name="mix_view_bpm">%1$d ضرب در دقیقه</string>
-    <string name="automix_overview_unavailable">انتقال اتومیکس در پیش رو نیست</string>
     <string name="queue_selected_count">%1$d مورد انتخاب شد</string>
     <string name="queue_select_all">انتخاب همه</string>
     <string name="queue_select">انتخاب</string>
@@ -297,13 +288,8 @@
     <string name="queue_selection_remove">حذف</string>
     <string name="queue_add_all_to_playlist">افزودن همه به لیست پخش</string>
     <string name="home_chip_empty">در حال حاضر چیزی برای این بخش وجود ندارد.</string>
-    <string name="automix_stopped_karaoke">اتومیکس: تا زمانی که کارائوکه روشن است متوقف است</string>
-    <string name="automix_waiting_cool">اتومیکس: در انتظار خنک شدن گوشی</string>
     <string name="queue_shuffle">پخش تصادفی</string>
     <string name="queue_repeat">تکرار</string>
-    <string name="queue_automix">اتومیکس</string>
-    <string name="queue_automix_on">اتومیکس روشن</string>
-    <string name="queue_automix_off">اتومیکس خاموش</string>
     <string name="queue_continue_playing">ادامهٔ پخش</string>
     <string name="queue_from_source">از %1$s</string>
     <string name="queue_from_queue">از صف پخش</string>
@@ -311,11 +297,6 @@
     <string name="queue_from_autoplay_repeat_all">از پخش خودکار (صف پخش تکرار می‌شود، پخش خودکار متوقف است)</string>
     <string name="queue_from_autoplay_repeat_one">از پخش خودکار (آهنگ تکرار می‌شود، برای موسیقی مشابه رد کنید)</string>
     <string name="queue_is_empty">صف پخش خالی است</string>
-    <string name="karaoke_stem_vocals">صدای خواننده</string>
-    <string name="karaoke_stem_drums">درام</string>
-    <string name="karaoke_stem_bass">باس</string>
-    <string name="karaoke_stem_other">سازها</string>
-    <string name="karaoke_device_too_slow">کارائوکه به یک گوشی پرقدرت نیاز دارد. این گوشی برای اجرای روان آن به اندازهٔ کافی سریع نیست.</string>
     <string name="speed_dial">شمارهٔ سریع</string>
     <string name="library_search_in">جست‌وجو در %1$s</string>
     <string name="library_search_no_matches">نتیجه‌ای برای «%1$s» پیدا نشد</string>

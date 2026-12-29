@@ -204,8 +204,6 @@
     <string name="blocking">रोक रहा है</string>
     <string name="crossfade">क्रॉसफ़ेड</string>
     <string name="crossfade_subtitle">एक ट्रैक को अगले में मिलाता है</string>
-    <string name="automix">ऑटोमिक्स</string>
-    <string name="automix_overview">ऑटोमिक्स का अवलोकन</string>
     <string name="skip_silence">खामोशी छोड़ें</string>
     <string name="skip_silence_subtitle">एक सेकंड से लंबे गैप को काटता है</string>
     <string name="skip_silence_float_subtitle">32-बिट फ़्लोट आउटपुट पर उपलब्ध नहीं</string>
@@ -695,31 +693,6 @@
     <string name="version_cut_fetching">लाया जा रहा है</string>
     <string name="version_cut_measuring">विश्लेषण हो रहा है</string>
     <string name="version_cut_aligned">अलाइन हो गया</string>
-    <string name="automix_enabled_subtitle">ट्रैक्स से खुद हर ट्रांज़िशन का समय और मिश्रण तय करता है। फ़ोन गर्म होने या प्लेबैक अटकने पर इसे बंद कर दें।</string>
-    <string name="automix_disabled_subtitle">बिना स्लाइडर के, ट्रांज़िशन का समय और मिश्रण अपने आप तय करता है। धीमे डिवाइस पर परफ़ॉर्मेंस अलग हो सकती है।</string>
-    <string name="automix_models_downloading">मॉडल डाउनलोड हो रहे हैं (%1$d MB)… %2$d%%. तब तक गाने सामान्य रूप से क्रॉसफ़ेड होंगे।</string>
-    <string name="automix_model">Automix और कराओके मॉडल</string>
-    <string name="automix_model_missing">सब कुछ डाउनलोड नहीं हुआ है। Automix और कराओके चालू करने पर ज़रूरी मॉडल ख़ुद ले लेते हैं, या अभी सब डाउनलोड करें।</string>
-    <string name="automix_model_download">डाउनलोड करें (%1$d MB)</string>
-    <string name="automix_model_ready">डाउनलोड हो गया, इस डिवाइस पर %1$d MB ले रहा है।</string>
-    <string name="automix_models_failed">मॉडल डाउनलोड नहीं हो सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
-    <string name="automix_model_delete_title">Automix और कराओके मॉडल हटाएँ?</string>
-    <string name="automix_model_delete_warning">इससे %1$d MB खाली होगा और Automix व कराओके बंद हो जाएँगे। दोबारा चालू करने पर ज़रूरी मॉडल फिर डाउनलोड होंगे।</string>
-    <string name="karaoke_setting">कराओके</string>
-    <string name="karaoke_setting_subtitle">लिरिक्स में माइक से आवाज़, ड्रम, बेस और वाद्य की आवाज़ कम-ज़्यादा करें</string>
-    <string name="karaoke_setting_unsupported">यह फ़ोन कराओके चलाने के लिए काफ़ी तेज़ नहीं है</string>
-    <string name="karaoke_setting_vocals_only">बोल में एक माइक आवाज़ को कम या ज़्यादा करता है। ड्रम, बेस और वाद्यों के लिए ज़्यादा तेज़ फ़ोन चाहिए</string>
-    <string name="karaoke_reason_low_ram">Android इस फ़ोन को कम मेमोरी वाला मानता है</string>
-    <string name="karaoke_reason_memory">मेमोरी: %1$s GB (चाहिए %2$d GB)</string>
-    <string name="karaoke_reason_cores">CPU कोर: %1$d (चाहिए %2$d)</string>
-    <string name="karaoke_reason_32bit">सिर्फ़ 32-बिट (चाहिए 64-बिट)</string>
-    <string name="karaoke_reason_too_slow">रफ़्तार: %2$d थ्रेड पर प्लेबैक की %1$s× (चाहिए %3$s×)</string>
-    <string name="karaoke_reason_too_slow_untimed">प्लेबैक के साथ चलने के लिए बहुत धीमा</string>
-    <string name="karaoke_enable_title">कराओके चालू करें?</string>
-    <string name="karaoke_enable_warning">कराओके चालू रहने पर Automix रुक जाता है। कराओके हर गाने को बजते समय आपके फ़ोन पर ही अलग करता है, इसलिए फ़ोन गर्म हो सकता है, और मिड-रेंज या बजट फ़ोन पर यह शायद काम न करे।</string>
-    <string name="karaoke_enable">चालू करें</string>
-    <string name="advanced_automix">एडवांस्ड ऑटोमिक्स</string>
-    <string name="advanced_automix_subtitle">DJ की तरह मिक्स करता है: बीट्स को मिलाए रखता है, हर बदलाव बीट पर करता है और जो गाने मेल नहीं खाते उनके बीच कट करता है। कोई अतिरिक्त प्रोसेसिंग नहीं।</string>
     <string name="no_lyrics_sources_enabled">कोई नहीं। लिरिक्स नहीं लिए जाएंगे।</string>
     <string name="song_cache_large_subtitle">डिस्क पर %1$s तक डाउनलोड किया गया ऑडियो रखता है। इससे आपकी खाली जगह का एक बड़ा हिस्सा इस्तेमाल हो सकता है।</string>
     <string name="song_cache_limit_subtitle">तुरंत सीक करने और दोबारा सुनने के लिए डाउनलोड किया गया ऑडियो डिस्क पर रखता है</string>
@@ -877,26 +850,15 @@
     <string name="addon_url_description">एडऑन का URL पेस्ट करें — रूट या manifest.json।</string>
 
 
-    <string name="automix_mode_balanced">संतुलित</string>
-
-    <string name="automix_mode_balanced_subtitle">2 थ्रेड्स · गति और बैटरी का अनुशंसित संतुलन</string>
-
-    <string name="automix_mode_efficient">कुशल</string>
-
-    <string name="automix_mode_efficient_subtitle">1 थ्रेड · न्यूनतम बैटरी और ताप</string>
-
-    <string name="automix_mode_performance">उच्च प्रदर्शन</string>
-
-    <string name="automix_mode_performance_subtitle">4 थ्रेड्स · सबसे तेज़ विश्लेषण · अधिक बैटरी उपयोग</string>
 
 
-    <string name="automix_performance">Automix प्रदर्शन</string>
 
-    <string name="automix_performance_subtitle">तय करें कि बैकग्राउंड विश्लेषण कितना CPU उपयोग कर सकता है</string>
-    <string name="automix_same_album">एल्बम ट्रैक मिक्स करें</string>
-    <string name="automix_same_album_subtitle">एक ही एल्बम के लगातार गानों को भी बिना अंतराल चलाने के बजाय मिक्स करें</string>
 
-    <string name="automix_performance_warning">उच्च प्रदर्शन तेजी से विश्लेषण करता है लेकिन अधिक बैटरी की खपत करता है।</string>
+
+
+
+
+
 
     <string name="blur_unfocused_lyrics">अकेंद्रित बोल धुंधले करें</string>
 
@@ -1623,10 +1585,6 @@
     <string name="drive_backup_row_subtitle">अपने सभी डिवाइस पर Replay का बैकअप और सिंक करें</string>
     <string name="drive_over_cellular">मोबाइल डेटा पर सिंक करें</string>
     <string name="drive_over_cellular_subtitle">बंद होने पर, ऑटो सिंक Wi-Fi का इंतज़ार करते हैं</string>
-    <string name="automix_art_transition">आर्ट ट्रांज़िशन</string>
-    <string name="automix_art_transition_subtitle">AutoMix के दौरान गानों के बीच कवर आर्ट को सहजता से मिलाता है।</string>
-    <string name="automix_mini_art_transition">मिनी-प्लेयर आर्ट ट्रांज़िशन</string>
-    <string name="automix_mini_art_transition_subtitle">AutoMix के दौरान मिनी-प्लेयर में आर्टवर्क ट्रांज़िशन दिखाता है।</string>
     <string name="show_best_part">बेस्ट पार्ट बटन</string>
     <string name="show_best_part_subtitle">आर्टवर्क पर एक बटन जो गाने के उस हिस्से पर ले जाता है जिसे लोग सबसे ज़्यादा दोबारा सुनते हैं</string>
     <string name="replay_year_open">अपना Replay %1$s खोलें</string>

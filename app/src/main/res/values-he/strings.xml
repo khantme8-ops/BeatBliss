@@ -205,8 +205,6 @@
     <string name="blocking">חוסם</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_subtitle">ממזג רצועה אחת לתוך הבאה</string>
-    <string name="automix">Automix</string>
-    <string name="automix_overview">סקירה כללית של Automix</string>
     <string name="skip_silence">דילוג על שקט</string>
     <string name="skip_silence_subtitle">קיצוץ הפסקות ארוכות משנייה</string>
     <string name="skip_silence_float_subtitle">לא זמין בפלט float של 32 סיביות</string>
@@ -647,31 +645,6 @@
     <string name="version_cut_fetching">מביא</string>
     <string name="version_cut_measuring">מנתח</string>
     <string name="version_cut_aligned">מיושר</string>
-    <string name="automix_enabled_subtitle">מתזמן ומשלב כל מעבר מהרצועות עצמן. כבה זאת אם הטלפון מתחמם או ההפעלה מגמגמת.</string>
-    <string name="automix_disabled_subtitle">מתזמן ומשלב מעברים באופן אוטומטי, ללא מחוון. הביצועים עשויים להשתנות במכשירים איטיים.</string>
-    <string name="automix_models_downloading">מוריד מודלים (%1$d MB)… %2$d%%. עד הסיום השירים יעברו במעבר רגיל.</string>
-    <string name="automix_model">מודלים של Automix וקריוקי</string>
-    <string name="automix_model_missing">לא הכול הורד. Automix וקריוקי מורידים את מה שהם צריכים כשמפעילים אותם, או שאפשר להוריד הכול עכשיו.</string>
-    <string name="automix_model_download">הורדה (%1$d MB)</string>
-    <string name="automix_model_ready">הורד, תופס %1$d MB במכשיר הזה.</string>
-    <string name="automix_models_failed">לא ניתן היה להוריד את המודלים. בדקו את החיבור ונסו שוב.</string>
-    <string name="automix_model_delete_title">למחוק את המודלים של Automix וקריוקי?</string>
-    <string name="automix_model_delete_warning">פעולה זו מפנה %1$d MB ומכבה את Automix ואת הקריוקי. הפעלה מחדש תוריד שוב את מה שנדרש.</string>
-    <string name="karaoke_setting">קריוקי</string>
-    <string name="karaoke_setting_subtitle">מיקרופון במסך המילים מגביר או מנמיך שירה, תופים, בס וכלים</string>
-    <string name="karaoke_setting_unsupported">הטלפון הזה לא מהיר מספיק לקריוקי</string>
-    <string name="karaoke_setting_vocals_only">מיקרופון במילים מגביר או מחליש את השירה. תופים, בס וכלים דורשים טלפון מהיר יותר</string>
-    <string name="karaoke_reason_low_ram">Android מסמן את הטלפון הזה כדל זיכרון</string>
-    <string name="karaoke_reason_memory">זיכרון: %1$s GB (נדרש %2$d GB)</string>
-    <string name="karaoke_reason_cores">ליבות מעבד: %1$d (נדרש %2$d)</string>
-    <string name="karaoke_reason_32bit">‏32 סיביות בלבד (נדרש 64 סיביות)</string>
-    <string name="karaoke_reason_too_slow">מהירות: פי %1$s מההשמעה ב-%2$d תהליכונים (נדרש פי %3$s)</string>
-    <string name="karaoke_reason_too_slow_untimed">איטי מדי כדי לעמוד בקצב ההשמעה</string>
-    <string name="karaoke_enable_title">להפעיל קריוקי?</string>
-    <string name="karaoke_enable_warning">Automix מושהה כל עוד הקריוקי פועל. הקריוקי מפריד כל שיר בטלפון בזמן הניגון, ולכן הטלפון עלול להתחמם, וייתכן שהוא לא יעבוד בטלפונים מהביניים או בסיסיים.</string>
-    <string name="karaoke_enable">הפעלה</string>
-    <string name="advanced_automix">Automix מתקדם</string>
-    <string name="advanced_automix_subtitle">מערבב כמו די-ג׳יי: שומר על הקצב מסונכרן, מבצע כל מעבר על הפעמה וחותך בין שירים שלא מתמזגים. ללא עיבוד נוסף.</string>
     <string name="no_lyrics_sources_enabled">אין. מילים לא יורדו.</string>
     <string name="song_cache_large_subtitle">שומר עד %1$s של שמע שהורד בכונן. זה יכול לתפוס נתח משמעותי מהמקום הפנוי שלך.</string>
     <string name="song_cache_limit_subtitle">שומר שמע שהורד בכונן לחיפוש מיידי ולהשמעות חוזרות</string>
@@ -886,26 +859,15 @@
     <string name="addon_url_description">הדבק את כתובת ה-URL של התוסף — תיקיית שורש או manifest.json.</string>
 
 
-    <string name="automix_mode_balanced">מאוזן</string>
-
-    <string name="automix_mode_balanced_subtitle">2 תהליכונים · איזון מומלץ בין מהירות לסוללה</string>
-
-    <string name="automix_mode_efficient">חסכוני</string>
-
-    <string name="automix_mode_efficient_subtitle">תהליכון 1 · צריכת סוללה וחימום מינימליים</string>
-
-    <string name="automix_mode_performance">ביצועים</string>
-
-    <string name="automix_mode_performance_subtitle">4 תהליכונים · ניתוח מהיר ביותר · שימוש מוגבר בסוללה</string>
 
 
-    <string name="automix_performance">ביצועי Automix</string>
 
-    <string name="automix_performance_subtitle">מגדיר כמה מעבד הניתוח ברקע יכול לצרוך</string>
-    <string name="automix_same_album">מיקס רצועות מאלבום</string>
-    <string name="automix_same_album_subtitle">למקסס גם שירים רצופים מאותו אלבום במקום לנגן אותם ללא הפסקה</string>
 
-    <string name="automix_performance_warning">ביצועים גבוהים מנתחים מהר יותר, אך צורכים יותר סוללה.</string>
+
+
+
+
+
 
     <string name="blur_unfocused_lyrics">טשטש מילים שאינן בפוקוס</string>
 
@@ -1628,10 +1590,6 @@
     <string name="drive_backup_row_subtitle">גיבוי וסנכרון של Replay בין המכשירים שלך</string>
     <string name="drive_over_cellular">סנכרון בחבילת גלישה</string>
     <string name="drive_over_cellular_subtitle">כשכבוי, סנכרונים אוטומטיים ממתינים ל-Wi-Fi</string>
-    <string name="automix_art_transition">מעבר עטיפות</string>
-    <string name="automix_art_transition_subtitle">ממזג בעדינות את העטיפות בין שירים במהלך AutoMix.</string>
-    <string name="automix_mini_art_transition">מעבר עטיפות בנגן המוקטן</string>
-    <string name="automix_mini_art_transition_subtitle">מציג מעברי עטיפות בנגן המוקטן במהלך AutoMix.</string>
     <string name="show_best_part">כפתור החלק הטוב ביותר</string>
     <string name="show_best_part_subtitle">כפתור על העטיפה שמדלג לחלק בשיר שמשמיעים שוב הכי הרבה</string>
     <string name="replay_year_open">פתיחת ה-Replay שלך %1$s</string>

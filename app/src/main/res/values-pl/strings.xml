@@ -202,8 +202,6 @@
     <string name="blocking">Blokowanie</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_subtitle">Płynne przejścia między utworami</string>
-    <string name="automix">Automix</string>
-    <string name="automix_overview">Przegląd Automix</string>
     <string name="skip_silence">Pomiń ciszę</string>
     <string name="skip_silence_subtitle">Przycinanie przerw dłuższych niż sekunda</string>
     <string name="skip_silence_float_subtitle">Niedostępne przy 32-bitowym wyjściu float</string>
@@ -646,31 +644,6 @@
     <string name="version_cut_fetching">pobieranie</string>
     <string name="version_cut_measuring">analiza</string>
     <string name="version_cut_aligned">wyrównano</string>
-    <string name="automix_enabled_subtitle">Dostosowuje czas i miesza przejścia każdego z utworów. Wyłącz, jeżeli urządzenie się grzeje lub muzyka przycina.</string>
-    <string name="automix_disabled_subtitle">Dostosowuje czas i miesza przejścia automatycznie, bez suwaka. Wydajność może różnić się na wolniejszych urządzeniach.</string>
-    <string name="automix_models_downloading">Pobieranie modeli (%1$d MB)… %2$d%%. Do tego czasu utwory przechodzą zwykłym przenikaniem.</string>
-    <string name="automix_model">Modele Automix i karaoke</string>
-    <string name="automix_model_missing">Nie wszystko pobrano. Automix i karaoke pobierają to, czego potrzebują, po włączeniu, albo pobierz wszystko teraz.</string>
-    <string name="automix_model_download">Pobierz (%1$d MB)</string>
-    <string name="automix_model_ready">Pobrano, zajmuje %1$d MB na tym urządzeniu.</string>
-    <string name="automix_models_failed">Nie udało się pobrać modeli. Sprawdź połączenie i spróbuj ponownie.</string>
-    <string name="automix_model_delete_title">Usunąć modele Automix i karaoke?</string>
-    <string name="automix_model_delete_warning">Zwolni to %1$d MB i wyłączy Automix oraz karaoke. Ponowne włączenie pobierze to, co potrzebne.</string>
-    <string name="karaoke_setting">Karaoke</string>
-    <string name="karaoke_setting_subtitle">Mikrofon w tekście podgłaśnia lub ścisza wokal, perkusję, bas i instrumenty</string>
-    <string name="karaoke_setting_unsupported">Ten telefon jest za wolny na karaoke</string>
-    <string name="karaoke_setting_vocals_only">Mikrofon w tekście podgłaśnia lub ścisza wokal. Perkusja, bas i instrumenty wymagają szybszego telefonu</string>
-    <string name="karaoke_reason_low_ram">Android oznacza ten telefon jako mający mało pamięci</string>
-    <string name="karaoke_reason_memory">Pamięć: %1$s GB (potrzeba %2$d GB)</string>
-    <string name="karaoke_reason_cores">Rdzenie CPU: %1$d (potrzeba %2$d)</string>
-    <string name="karaoke_reason_32bit">Tylko 32-bit (potrzeba 64-bit)</string>
-    <string name="karaoke_reason_too_slow">Szybkość: %1$s× odtwarzania na %2$d wątkach (potrzeba %3$s×)</string>
-    <string name="karaoke_reason_too_slow_untimed">Za wolny, by nadążyć za odtwarzaniem</string>
-    <string name="karaoke_enable_title">Włączyć karaoke?</string>
-    <string name="karaoke_enable_warning">Automix zatrzymuje się, gdy karaoke jest włączone. Karaoke rozdziela każdy utwór na telefonie podczas odtwarzania, więc telefon może się nagrzewać, a na telefonach ze średniej lub niższej półki może nie działać.</string>
-    <string name="karaoke_enable">Włącz</string>
-    <string name="advanced_automix">Zaawansowany Automix</string>
-    <string name="advanced_automix_subtitle">Miksuje jak DJ: utrzymuje zgrane bity, każdą zmianę robi w rytm i tnie między utworami, które do siebie nie pasują. Bez dodatkowego przetwarzania.</string>
     <string name="no_lyrics_sources_enabled">Brak. Teksty nie zostaną pobrane.</string>
     <string name="song_cache_large_subtitle">Zachowuje maksymalnie %1$s pobranego dźwięku na dysku. To może zająć znaczną część wolnego miejsca.</string>
     <string name="song_cache_limit_subtitle">Trzyma pobrany dźwięk na dysku do natychmiastowego przeglądania i odtwarzania</string>
@@ -915,26 +888,15 @@
     <string name="addon_url_description">Wklej adres URL wtyczki — katalog główny lub manifest.json.</string>
 
 
-    <string name="automix_mode_balanced">Zrównoważony</string>
-
-    <string name="automix_mode_balanced_subtitle">2 wątki · zalecana równowaga szybkości i baterii</string>
-
-    <string name="automix_mode_efficient">Oszczędny</string>
-
-    <string name="automix_mode_efficient_subtitle">1 wątek · najmniejsze zużycie baterii · dłuższa analiza</string>
-
-    <string name="automix_mode_performance">Wydajność</string>
-
-    <string name="automix_mode_performance_subtitle">4 wątki · najszybsza analiza · większe zużycie baterii</string>
 
 
-    <string name="automix_performance">Wydajność Automix</string>
 
-    <string name="automix_performance_subtitle">Określa, ile procesora może używać analiza w tle</string>
-    <string name="automix_same_album">Miksuj utwory z albumu</string>
-    <string name="automix_same_album_subtitle">Miksuj też kolejne utwory z tego samego albumu zamiast odtwarzać je bez przerw</string>
 
-    <string name="automix_performance_warning">Wyższa wydajność szybciej analizuje utwory, ale zużywa więcej baterii.</string>
+
+
+
+
+
 
     <string name="blur_unfocused_lyrics">Rozmywaj nieaktywne wersy</string>
 
@@ -1665,10 +1627,6 @@
     <string name="drive_backup_row_subtitle">Kopia i synchronizacja Replay na wszystkich urządzeniach</string>
     <string name="drive_over_cellular">Synchronizuj przez dane komórkowe</string>
     <string name="drive_over_cellular_subtitle">Gdy wyłączone, automatyczne synchronizacje czekają na Wi-Fi</string>
-    <string name="automix_art_transition">Przejście okładek</string>
-    <string name="automix_art_transition_subtitle">Płynnie przenika okładki między utworami podczas AutoMix.</string>
-    <string name="automix_mini_art_transition">Przejście okładek w miniodtwarzaczu</string>
-    <string name="automix_mini_art_transition_subtitle">Pokazuje przejścia okładek w miniodtwarzaczu podczas AutoMix.</string>
     <string name="show_best_part">Przycisk Najlepszy fragment</string>
     <string name="show_best_part_subtitle">Przycisk na okładce, który przeskakuje do najczęściej odtwarzanego fragmentu utworu</string>
     <string name="replay_year_open">Otwórz swój Replay %1$s</string>

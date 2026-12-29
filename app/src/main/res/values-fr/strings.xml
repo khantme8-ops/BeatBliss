@@ -205,8 +205,6 @@
     <string name="blocking">Bloquant</string>
     <string name="crossfade">Fondu enchaîné</string>
     <string name="crossfade_subtitle">Fait fondre une piste dans la suivante</string>
-    <string name="automix">Automix</string>
-    <string name="automix_overview">Vue d\'ensemble d\'Automix</string>
     <string name="skip_silence">Ignorer les silences</string>
     <string name="skip_silence_subtitle">Coupe les silences de plus d\'une seconde</string>
     <string name="skip_silence_float_subtitle">Indisponible avec la sortie flottante 32 bits</string>
@@ -696,31 +694,6 @@
     <string name="version_cut_fetching">récupération</string>
     <string name="version_cut_measuring">analyse</string>
     <string name="version_cut_aligned">aligné</string>
-    <string name="automix_enabled_subtitle">Chronomètre et mélange chaque transition à partir des morceaux eux-mêmes. Désactivez-le si le téléphone chauffe ou si la lecture saccade.</string>
-    <string name="automix_disabled_subtitle">Chronomètre et mélange les transitions automatiquement, sans curseur. Les performances peuvent varier sur les appareils plus lents.</string>
-    <string name="automix_models_downloading">Téléchargement des modèles (%1$d Mo)… %2$d %%. Les morceaux s\'enchaînent normalement d\'ici là.</string>
-    <string name="automix_model">Modèles Automix et karaoké</string>
-    <string name="automix_model_missing">Pas tout téléchargé. Automix et le karaoké récupèrent ce qu\'il leur faut quand vous les activez, ou téléchargez tout maintenant.</string>
-    <string name="automix_model_download">Télécharger (%1$d Mo)</string>
-    <string name="automix_model_ready">Téléchargé, occupe %1$d Mo sur cet appareil.</string>
-    <string name="automix_models_failed">Impossible de télécharger les modèles. Vérifiez votre connexion et réessayez.</string>
-    <string name="automix_model_delete_title">Supprimer les modèles Automix et karaoké ?</string>
-    <string name="automix_model_delete_warning">Cela libère %1$d Mo et désactive Automix et le karaoké. Les réactiver retélécharge ce dont ils ont besoin.</string>
-    <string name="karaoke_setting">Karaoké</string>
-    <string name="karaoke_setting_subtitle">Un micro dans les paroles monte ou baisse la voix, la batterie, la basse et les instruments</string>
-    <string name="karaoke_setting_unsupported">Ce téléphone n\'est pas assez rapide pour le karaoké</string>
-    <string name="karaoke_setting_vocals_only">Un micro dans les paroles monte ou baisse la voix. La batterie, la basse et les instruments demandent un téléphone plus rapide</string>
-    <string name="karaoke_reason_low_ram">Android considère ce téléphone comme à faible mémoire</string>
-    <string name="karaoke_reason_memory">Mémoire : %1$s Go (il faut %2$d Go)</string>
-    <string name="karaoke_reason_cores">Cœurs CPU : %1$d (il en faut %2$d)</string>
-    <string name="karaoke_reason_32bit">32 bits uniquement (il faut 64 bits)</string>
-    <string name="karaoke_reason_too_slow">Vitesse : %1$s× la lecture sur %2$d threads (il faut %3$s×)</string>
-    <string name="karaoke_reason_too_slow_untimed">Trop lent pour suivre la lecture</string>
-    <string name="karaoke_enable_title">Activer le karaoké ?</string>
-    <string name="karaoke_enable_warning">Automix s\'arrête tant que le karaoké est activé. Le karaoké sépare chaque morceau sur votre téléphone pendant la lecture : il peut chauffer, et le karaoké peut ne pas fonctionner sur les téléphones milieu ou entrée de gamme.</string>
-    <string name="karaoke_enable">Activer</string>
-    <string name="advanced_automix">Automix avancé</string>
-    <string name="advanced_automix_subtitle">Mixe comme un DJ : garde les temps calés, place chaque changement sur le temps et coupe entre les morceaux qui ne se mélangent pas. Aucun traitement supplémentaire.</string>
     <string name="no_lyrics_sources_enabled">Aucune. Les paroles ne seront pas récupérées.</string>
     <string name="song_cache_large_subtitle">Conserve jusqu\'à %1$s d\'audio téléchargé sur le disque. Cela peut occuper une part importante de votre espace libre.</string>
     <string name="song_cache_limit_subtitle">Conserve l\'audio téléchargé sur le disque pour une recherche instantanée et de nouvelles écoutes</string>
@@ -878,26 +851,15 @@
     <string name="addon_url_description">Collez l\'URL de l\'extension — racine ou manifest.json. BeatBliss lira ce qu\'il peut rechercher et diffuser.</string>
 
 
-    <string name="automix_mode_balanced">Équilibré</string>
-
-    <string name="automix_mode_balanced_subtitle">2 threads · équilibre recommandé entre vitesse, chauffe et batterie</string>
-
-    <string name="automix_mode_efficient">Économe</string>
-
-    <string name="automix_mode_efficient_subtitle">1 thread · chauffe et batterie minimales · analyse plus longue</string>
-
-    <string name="automix_mode_performance">Performance</string>
-
-    <string name="automix_mode_performance_subtitle">4 threads · analyse la plus rapide · chauffe et batterie accrues</string>
 
 
-    <string name="automix_performance">Performance d\'Automix</string>
 
-    <string name="automix_performance_subtitle">Définit la quantité de CPU allouée à l\'analyse en arrière-plan</string>
-    <string name="automix_same_album">Mixer les titres d\'un album</string>
-    <string name="automix_same_album_subtitle">Mixer aussi les titres consécutifs d\'un même album au lieu de les enchaîner sans blanc</string>
 
-    <string name="automix_performance_warning">Une performance plus élevée analyse plus vite mais utilise plus de batterie.</string>
+
+
+
+
+
 
     <string name="blur_unfocused_lyrics">Flouter les paroles non actives</string>
 
@@ -1624,10 +1586,6 @@
     <string name="drive_backup_row_subtitle">Sauvegarder et synchroniser Replay entre vos appareils</string>
     <string name="drive_over_cellular">Synchroniser via les données mobiles</string>
     <string name="drive_over_cellular_subtitle">Désactivé, les synchronisations automatiques attendent le Wi-Fi</string>
-    <string name="automix_art_transition">Transition de pochette</string>
-    <string name="automix_art_transition_subtitle">Fond en douceur les pochettes entre les titres pendant AutoMix.</string>
-    <string name="automix_mini_art_transition">Transition de pochette du mini-lecteur</string>
-    <string name="automix_mini_art_transition_subtitle">Affiche les transitions de pochette dans le mini-lecteur pendant AutoMix.</string>
     <string name="show_best_part">Bouton Meilleur passage</string>
     <string name="show_best_part_subtitle">Un bouton sur la pochette qui saute au passage le plus réécouté du titre</string>
     <string name="replay_year_open">Ouvrir votre Replay %1$s</string>

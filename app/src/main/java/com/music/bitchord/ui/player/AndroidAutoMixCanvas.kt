@@ -1,4 +1,63 @@
 package com.music.bitchord.ui.player
 
-// Removed with Karaoke/Automix in v1.1.8. Kept as an empty stub because
-// the snapshot push cannot delete files.
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+
+/** The attached Now Playing slots share these two leases. Main only. */
+internal object NowPlayingCanvasDecoders {
+    private const val MAX_DECODERS = 2
+
+    /** See CanvasArtworkPlayer's DEFERRED_RELEASE_MS: release() blocks main for 40-50ms. */
+    private const val DEFERRED_RELEASE_MS = 1_000L
+    private val inUse = MutableStateFlow(0)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    suspend fun awaitCapacity() {
+        inUse.first { it < MAX_DECODERS }
+    }
+
+    fun open(context: Context): Lease? {
+        if (inUse.value >= MAX_DECODERS) return null
+        val player = runCatching { newCanvasDecoder(context) }.getOrNull() ?: return null
+        inUse.value++
+        return Lease(player) { inUse.value-- }
+    }
+
+    class Lease(val player: ExoPlayer, private val returnSlot: () -> Unit) {
+        var closed = false
+            private set
+
+        /** Set once the deferred release has run; a surface destroyed after that is not ours to hold. */
+        var released = false
+            private set
+
+        /**
+         * stop() hands the codec back on the player's own thread, so the slot is free
+         * straight away. release() blocks the main thread until that thread quits, so
+         * it runs later, off whatever transition closed this lease.
+         */
+        fun close(afterRelease: () -> Unit = {}) {
+            if (closed) return
+            closed = true
+            try {
+                runCatching { player.stop() }
+            } finally {
+                returnSlot()
+            }
+            pendingRelease = afterRelease
+            mainHandler.postDelayed(::releaseDeferred, DEFERRED_RELEASE_MS)
+        }
+
+        private var pendingRelease: () -> Unit = {}
+
+        private fun releaseDeferred() {
+            runCatching { player.release() }
+            released = true
+            pendingRelease()
+        }
+    }
+}

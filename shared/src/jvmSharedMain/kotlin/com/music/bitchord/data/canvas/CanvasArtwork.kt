@@ -48,6 +48,21 @@ data class CanvasArtwork(
      * may never get one, so requiring it outright would mean no canvas at all
      * for most of a session.
      */
+    /**
+     * The rendition the main player mounts: the tall [portraitUrl] clip when
+     * the player runs full-window, with the square [url] kept as the fallback
+     * if the tall one won't decode; otherwise this clip unchanged. The lock
+     * screen asks for the same rendition so the canvas cache serves both.
+     */
+    fun nowPlayingRendition(fullWindow: Boolean): CanvasArtwork {
+        val tall = portraitUrl
+        return if (tall != null && fullWindow) {
+            copy(url = tall, fallbackUrl = url, portraitUrl = null)
+        } else {
+            this
+        }
+    }
+
     fun matches(wantTitle: String, wantArtist: String, wantAlbum: String?): Boolean {
         val titleOk = title == null || wantTitle.isBlank() ||
             title.normalizeForMatch() == wantTitle.normalizeForMatch()
