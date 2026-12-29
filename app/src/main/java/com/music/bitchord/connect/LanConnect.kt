@@ -841,8 +841,8 @@ object LanConnect {
 
     /**
      * Anything that moves the playhead other than time passing — a seek, a
-     * track change, an automix or crossfade handing over to the next track
-     * part-way in, a mix position jump — is sent the moment it happens, so the
+     * track change, a crossfade handing over to the next track part-way in —
+     * is sent the moment it happens, so the
      * other device's bar jumps with this one's instead of a tick later.
      */
     private val playerEvents = object : Player.Listener {

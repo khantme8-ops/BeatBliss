@@ -50,9 +50,8 @@ import java.util.concurrent.ConcurrentHashMap
  *     past the last seek. Skipping or scrubbing never triggers a fetch for the
  *     track after.
  *
- * Automix analysis is outside all of this: its `automix_opus` reads resolve
- * to YouTube before this gate is consulted, so it keeps measuring the Opus
- * copy it always has.
+ * Analysis-only reads are outside all of this: their `analysis_opus` reads
+ * resolve to YouTube before this gate is consulted.
  */
 object DirectSourceGate {
 
@@ -130,40 +129,6 @@ object DirectSourceGate {
         }
             .first { it }
         TrackLog.d(TAG, "released $mediaId", about = mediaId)
-    }
-
-    /** How much of the next track has to be on disk before it counts as ready to blend into. */
-    private const val READY_BYTES = 512L * 1024
-
-    /** How often [isStreamReady] may look at the cache for a track that isn't ready yet. */
-    private const val READY_RECHECK_MS = 1_000L
-
-    /** The last track asked about, whether it was ready, and when the cache was last asked. */
-    private var readyCheck: Triple<String, Boolean, Long>? = null
-
-    /**
-     * Whether [item]'s audio is on disk far enough to start playing it, for
-     * the Automix marker on the seek bar. Main thread.
-     *
-     * A file on the device is always ready. A streamed track needs its opening
-     * [READY_BYTES] cached — written by [AudioCache.prefetchDirect] or by the
-     * player's own preparation, or left over from an earlier play.
-     *
-     * Asked every crossfade tick, so the cache is read at most once a
-     * [READY_RECHECK_MS] per track, and a yes is kept: bytes on disk do not
-     * stop being there mid-song.
-     */
-    fun isStreamReady(item: androidx.media3.common.MediaItem): Boolean {
-        val uri = item.localConfiguration?.uri ?: return true
-        if (uri.scheme != "bitchord") return true
-        val now = android.os.SystemClock.elapsedRealtime()
-        readyCheck?.let { (id, ready, at) ->
-            if (id == item.mediaId && (ready || now - at < READY_RECHECK_MS)) return ready
-        }
-        // Or the whole file, for a track shorter than the threshold.
-        val ready = AudioCache.cachedPrefixBytes(uri) >= READY_BYTES || AudioCache.isFullyCached(uri)
-        readyCheck = Triple(item.mediaId, ready, now)
-        return ready
     }
 
     private val bypass = ThreadLocal<Boolean>()

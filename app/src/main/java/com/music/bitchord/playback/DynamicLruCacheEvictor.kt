@@ -28,9 +28,9 @@ import java.util.TreeSet
  * openings gone.
  *
  * That is invisible for playback, which re-fetches whatever it needs. It is
- * fatal for Automix, whose analyzer can only decode from the start of a
+ * fatal for version alignment, which can only decode from the start of a
  * container: a track holding 95% of itself but nothing at byte 0 reads as
- * entirely uncached, and is silently never analysed. Worse, with the cache at
+ * entirely uncached. Worse, with the cache at
  * its ceiling a track downloading its own tail could evict its own head while
  * still playing.
  *
@@ -45,7 +45,7 @@ import java.util.TreeSet
 class DynamicLruCacheEvictor(
     @Volatile var maxBytes: Long,
     /**
-     * How far into a track counts as its "head" — the region the analyzer needs
+     * How far into a track counts as its "head" — the region alignment needs
      * contiguously from zero. Sized for lossless, where twelve seconds of audio
      * is a few megabytes; a compressed rendition's head fits many times over.
      */

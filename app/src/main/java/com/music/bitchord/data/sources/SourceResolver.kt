@@ -125,9 +125,7 @@ object SourceResolver {
      * way — picked by hand from the Addons search, then replayed from history
      * or a playlist — and the marker makes that play strict: the row the
      * listener chose, never its Atmos sibling, another source's better copy,
-     * or YouTube's Opus. That last covers Automix too, which would otherwise
-     * fetch a YouTube match just to measure the track — see
-     * [isPickedAddonRow]. Absent, nothing changes.
+     * or YouTube's Opus. See [isPickedAddonRow]. Absent, nothing changes.
      */
     const val MIX_PARAM = "mix"
     const val MIX_STEREO = "stereo"

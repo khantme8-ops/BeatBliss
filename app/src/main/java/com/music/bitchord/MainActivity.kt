@@ -136,6 +136,7 @@ import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
+import com.music.bitchord.data.UpdateDeepLink
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -337,12 +338,9 @@ import com.music.bitchord.data.model.TopPickKind
 import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.ui.screens.MoodGridPage
 import com.music.bitchord.ui.player.NowPlayingScreen
-import com.music.bitchord.ui.player.QueueAutoMixPill
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
-import com.music.bitchord.ui.player.rememberMiniAutoMixArtwork
 import com.music.bitchord.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
-import com.music.bitchord.ui.player.MixViewRequest
 import com.music.bitchord.ui.player.MusicVideoEngine
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import androidx.compose.ui.geometry.Offset
@@ -465,6 +463,7 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        UpdateDeepLink.consume(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -587,6 +586,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        UpdateDeepLink.consume(intent)
     }
 }
 
@@ -987,6 +987,14 @@ private fun BitChordApp(
         if (updateNotice != null && !updateDialogShown) {
             updateDialogShown = true
             showUpdateDialog = true
+        }
+    }
+    val showUpdateRequested by UpdateDeepLink.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(showUpdateRequested, updateNotice) {
+        if (showUpdateRequested && updateNotice != null) {
+            updateDialogShown = true
+            showUpdateDialog = true
+            UpdateDeepLink.handled()
         }
     }
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -2880,20 +2888,6 @@ private fun BitChordApp(
                 // this path and the notification use exactly one loader.
                 if (!refusedByHost()) controller?.toggleAutoplay()
             },
-            queueAutoMixControl = { pillModifier ->
-                val autoMix by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-                val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
-                QueueAutoMixPill(
-                    checked = autoMix,
-                    enabled = !bitPerfectReady,
-                    onToggle = {
-                        if (!BitPerfectOutput.ready.value) {
-                            AppSettings.setSmartFadeEnabled(!AppSettings.smartFadeEnabled.value)
-                        }
-                    },
-                    modifier = pillModifier,
-                )
-            },
             onJumpTo = { index ->
                 controller?.let { c ->
                     // The session applies the jump plan to its own player (see
@@ -4560,7 +4554,6 @@ private fun BitChordApp(
                         }
                     }
 
-                    val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
                     if (glassActive) Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -4598,7 +4591,6 @@ private fun BitChordApp(
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
                             onActiveTabTap = onActiveTabTap,
-                            autoMixArtwork = miniArtwork,
                         )
                     } else Column(
                         modifier = Modifier
@@ -4637,7 +4629,6 @@ private fun BitChordApp(
                                 dock = activeDock,
                                 pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                                 modifier = Modifier.fillMaxWidth(),
-                                autoMixArtwork = miniArtwork,
                             )
                             Spacer(Modifier.height(8.dp))
                         }
@@ -4855,7 +4846,6 @@ private fun BitChordApp(
             // so "Remove from cache" is only offered for a track it holds.
             // Re-asked when the cache changes, which is what drops the row
             // once the track has gone.
-            val automixOn by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
             val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
             val inCache by produceState(false, song.videoId, cacheVersion) {
                 value = song.localUri == null &&
@@ -5077,16 +5067,6 @@ private fun BitChordApp(
                     {
                         songActions = null
                         showLyricsOffset = true
-                    }
-                } else {
-                    null
-                },
-                // The popup lives in the player, so the menu only has to close
-                // and ask for it; it lays the next transition out on its own.
-                onAutomixOverview = if (fromPlayer && !fromQueue && automixOn) {
-                    {
-                        songActions = null
-                        MixViewRequest.open = true
                     }
                 } else {
                     null

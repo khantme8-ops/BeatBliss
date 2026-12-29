@@ -21,10 +21,8 @@ import com.music.bitchord.data.proxy.ProxyProtocol
 import com.music.bitchord.data.proxy.ProxyRouter
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.sources.SourceKind
-import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
-import com.music.bitchord.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
@@ -77,7 +75,7 @@ enum class OutputPcmMode(val label: String) {
  * can change freely.
  *
  * Bit-perfect output bypasses the equalizer, loudness normalization,
- * crossfade, Automix, playback speed and software volume: any of them would
+ * crossfade, playback speed and software volume: any of them would
  * change the samples. Volume belongs to the DAC.
  *
  * See [com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput].
@@ -318,17 +316,6 @@ object AppSettings {
 
     val crossfadeSeconds = MutableStateFlow(0)
 
-    /**
-     * Lets Automix's analyzer decide the transition's timing and length
-     * from each track's tempo, energy and structure, replacing the fixed
-     * [crossfadeSeconds] window rather than needing it set to anything first
-     * — [crossfadeSeconds] only matters here as a fallback while a pair is
-     * still being analysed. Off by default: analysis costs a background
-     * decode per track.
-     *
-     * See [com.music.bitchord.playback.smart.MixPlanner].
-     */
-    val smartFadeEnabled = MutableStateFlow(false)
 
     /**
      * BitChord's own haptic switch. On by default, like the controls that were
@@ -336,18 +323,9 @@ object AppSettings {
      */
     val hapticFeedbackEnabled = MutableStateFlow(true)
 
-    private val _autoMixArtwork = MutableStateFlow(AutoMixArtworkPreferences())
-    val autoMixArtwork = _autoMixArtwork.asStateFlow()
     val sleepTimerFadeOut = MutableStateFlow(true)
 
-    /** The CPU budget used by Beat This! and vocal analysis for Automix. */
-    val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
 
-    /**
-     * Automix blends two songs in a row from the same album too. Off by
-     * default: an album runs gapless, the way it was mastered.
-     */
-    val automixSameAlbum = MutableStateFlow(false)
     val skipSilence = MutableStateFlow(false)
 
     /**
@@ -438,7 +416,6 @@ object AppSettings {
      * Also narrows read-ahead to the next track only, and only once the
      * playing one is within [DirectSourceGate.WINDOW_MS][com.music.bitchord.playback.DirectSourceGate.WINDOW_MS]
      * of its transition — see [DirectSourceGate][com.music.bitchord.playback.DirectSourceGate].
-     * Automix analysis is untouched: it keeps reading its own YouTube Opus copy.
      */
     val directSourceStream = MutableStateFlow(false)
 
@@ -503,17 +480,6 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
 
-    /** Karaoke is on. For this session only: it starts off at every launch. */
-    val karaokeEnabled = MutableStateFlow(false)
-
-    /** Karaoke offered at all (Settings, in beta): without it the lyrics view has no mic. */
-    val karaokeFeature = MutableStateFlow(false)
-
-    /** Karaoke's four levels (vocals, drums, bass, other), 1 as recorded and 0 as much out as the stems find. */
-    val karaokeMix = MutableStateFlow(com.music.bitchord.ui.player.KaraokeMix())
-
-    /** What Karaoke is doing, for the button; written by the playback service. */
-    val karaokeStatus = MutableStateFlow(com.music.bitchord.ui.player.KaraokeStatus.Off)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
@@ -1020,42 +986,6 @@ object AppSettings {
     /** Published by PlaybackService so the UI can open the system equalizer. */
     val audioSessionId = MutableStateFlow(0)
 
-    /**
-     * True only while a Automix transition that is actually *mixing* is
-     * audible — one that beat-matched, cued the incoming track into its
-     * arrangement, or rode a filter.
-     *
-     * Deliberately not "a crossfade is running". The fallback case, where
-     * neither track was analysed in time and the incoming one starts from 0:00
-     * under a plain equal-power fade, is exactly what this must stay dark for:
-     * the whole point is that seeing it means the analysis landed and did
-     * something a plain crossfade could not.
-     */
-    val smartMixInProgress = MutableStateFlow(false)
-
-    /**
-     * The Automix blend in flight — its progress and the beat it runs on — or
-     * null between blends. Published by the crossfade controller every fade
-     * tick; read it in draw, not in composition.
-     */
-    val smartMixBlend = MutableStateFlow<MixBlend?>(null)
-
-    /** The Automix blend in flight laid out for the mix popup, or null between blends. */
-    val smartMixView = MutableStateFlow<MixTransitionView?>(null)
-
-    /** How far through [smartMixView]'s blend playback is, 0..1. Read it in draw. */
-    val smartMixProgress = MutableStateFlow(0f)
-
-    /**
-     * The *next* Automix transition laid out for the mix popup, as the plan
-     * stands right now — for a popup opened by hand from the player's menu
-     * between blends. Only published while [mixViewOpen], and null whenever
-     * [smartMixView] has a blend to show instead.
-     */
-    val smartMixPreview = MutableStateFlow<MixTransitionView?>(null)
-
-    /** The mix popup is up. Written by the player; tells the crossfade controller someone is looking. */
-    val mixViewOpen = MutableStateFlow(false)
 
     /**
      * True while a version switch is fetching and analysing the other cut
@@ -1067,34 +997,6 @@ object AppSettings {
      */
     val versionAlignmentInProgress = MutableStateFlow(false)
 
-
-    /**
-     * How much of the *upcoming* transition has been analysed, for stats for
-     * nerds. Published by the crossfade controller, which is the only thing
-     * that knows which two tracks the next transition is between.
-     */
-    val smartAnalysis = MutableStateFlow(SmartAnalysis())
-
-    /**
-     * Automix's detailed line for stats for nerds: each song's analysis while
-     * it waits, then the planned mix (its style, its length and stretch, and
-     * why the planner chose it). Published
-     * by the crossfade controller; null while Automix is off.
-     */
-    val automixDetail = MutableStateFlow<String?>(null)
-
-    /** The phone is too hot for Automix to start analysing; see TrackAnalyzer's `overheated`. */
-    val automixCooling = MutableStateFlow(false)
-
-    /**
-     * Where on the *playing* track the next transition is planned to happen, as
-     * fractions of its duration, or null when there is nothing worth drawing.
-     *
-     * Only published once both tracks are measured. Before that the planner is
-     * still working from a fallback window that moves as evidence arrives, and
-     * a marker that slides around the bar would be worse than no marker.
-     */
-    val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
 
     /**
      * A temporary cap on [effectiveAudioQuality], for as long as something other
@@ -1258,20 +1160,9 @@ object AppSettings {
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
-        smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
         hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
         HapticsSettings.enabled = hapticFeedbackEnabled.value
-        _autoMixArtwork.value = AutoMixArtworkPreferences(
-            artTransition = prefs.getBoolean(KEY_AUTOMIX_ART_TRANSITION, false),
-            miniPlayerTransition = prefs.getBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, false),
-        )
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)
-        automixSameAlbum.value = prefs.getBoolean(KEY_AUTOMIX_SAME_ALBUM, false)
-        automixPerformanceMode.value = runCatching {
-            AutomixPerformanceMode.valueOf(
-                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
-            )
-        }.getOrDefault(AutomixPerformanceMode.BALANCED)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         smartTrackBuffering.value = SmartBufferingPreference.read(prefs)
         outputPcmMode.value = runCatching {
@@ -1303,12 +1194,6 @@ object AppSettings {
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
-        karaokeMix.value = com.music.bitchord.ui.player.KaraokeMix(
-            vocals = prefs.getFloat(KEY_KARAOKE_LEVEL, 0.2f).coerceIn(0f, 1f),
-            drums = prefs.getFloat(KEY_KARAOKE_DRUMS, 1f).coerceIn(0f, 1f),
-            bass = prefs.getFloat(KEY_KARAOKE_BASS, 1f).coerceIn(0f, 1f),
-            other = prefs.getFloat(KEY_KARAOKE_OTHER, 1f).coerceIn(0f, 1f),
-        )
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
@@ -1351,7 +1236,6 @@ object AppSettings {
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
         homeSpeedDial.value = prefs.getBoolean(KEY_HOME_SPEED_DIAL, false)
-        karaokeFeature.value = prefs.getBoolean(KEY_KARAOKE_FEATURE, false)
         hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, false)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
         homeLayout.value = prefs.getString(KEY_HOME_LAYOUT, null)
@@ -1641,17 +1525,6 @@ object AppSettings {
         prefs.edit().putInt(KEY_CROSSFADE, value).apply()
     }
 
-    fun setSmartFadeEnabled(value: Boolean) {
-        if (smartFadeEnabled.value != value) {
-            val previous = _autoMixArtwork.value
-            _autoMixArtwork.value = previous.copy(
-                skipArtworkThrough = artworkCutoff(previous.skipArtworkThrough),
-                skipMiniThrough = artworkCutoff(previous.skipMiniThrough),
-            )
-        }
-        smartFadeEnabled.value = value
-        prefs.edit().putBoolean(KEY_SMART_FADE, value).apply()
-    }
 
     fun setHapticFeedbackEnabled(value: Boolean) {
         hapticFeedbackEnabled.value = value
@@ -1659,45 +1532,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_HAPTIC_FEEDBACK, value).apply()
     }
 
-    fun setAutoMixArtTransition(value: Boolean) {
-        val previous = _autoMixArtwork.value
-        if (previous.artTransition == value) return
-        _autoMixArtwork.value = previous.copy(
-            artTransition = value,
-            skipArtworkThrough = artworkCutoff(previous.skipArtworkThrough),
-        )
-        prefs.edit().putBoolean(KEY_AUTOMIX_ART_TRANSITION, value).apply()
-    }
-
-    fun setAutoMixMiniPlayerTransition(value: Boolean) {
-        val previous = _autoMixArtwork.value
-        if (previous.miniPlayerTransition == value) return
-        _autoMixArtwork.value = previous.copy(
-            miniPlayerTransition = value,
-            skipMiniThrough = artworkCutoff(previous.skipMiniThrough),
-        )
-        prefs.edit().putBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, value).apply()
-    }
-
-    // At either edge, skip the generation already in flight. Even a rapid
-    // off/on round trip cannot revive the artwork on a renderer just mounting.
-    private fun artworkCutoff(previous: Long): Long =
-        maxOf(previous, AutoMixVisualFeed.state.value?.generation ?: 0L)
-
     fun setSleepTimerFadeOut(value: Boolean) {
         sleepTimerFadeOut.value = value
         prefs.edit().putBoolean(KEY_SLEEP_TIMER_FADE_OUT, value).apply()
     }
 
-    fun setAutomixSameAlbum(value: Boolean) {
-        automixSameAlbum.value = value
-        prefs.edit().putBoolean(KEY_AUTOMIX_SAME_ALBUM, value).apply()
-    }
-
-    fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
-        automixPerformanceMode.value = value
-        prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
-    }
 
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
@@ -1801,17 +1640,6 @@ object AppSettings {
         }
     }
 
-    fun setKaraokeLevel(stem: com.music.bitchord.ui.player.KaraokeStem, value: Float) {
-        val clamped = value.coerceIn(0f, 1f)
-        karaokeMix.value = karaokeMix.value.with(stem, clamped)
-        val key = when (stem) {
-            com.music.bitchord.ui.player.KaraokeStem.Vocals -> KEY_KARAOKE_LEVEL
-            com.music.bitchord.ui.player.KaraokeStem.Drums -> KEY_KARAOKE_DRUMS
-            com.music.bitchord.ui.player.KaraokeStem.Bass -> KEY_KARAOKE_BASS
-            com.music.bitchord.ui.player.KaraokeStem.Other -> KEY_KARAOKE_OTHER
-        }
-        prefs.edit().putFloat(key, clamped).apply()
-    }
 
     fun setPlaybackSpeed(value: Float) {
         playbackSpeed.value = value
@@ -1961,11 +1789,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_HIDE_HOME_VIDEOS, value).apply()
     }
 
-    fun setKaraokeFeature(value: Boolean) {
-        karaokeFeature.value = value
-        if (!value) karaokeEnabled.value = false
-        prefs.edit().putBoolean(KEY_KARAOKE_FEATURE, value).apply()
-    }
 
     fun setHomeSpeedDial(value: Boolean) {
         homeSpeedDial.value = value
@@ -2865,13 +2688,8 @@ object AppSettings {
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
     private const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"
     private const val KEY_CROSSFADE = "crossfade_seconds"
-    private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback_enabled"
-    private const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
-    private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"
-    private const val KEY_AUTOMIX_SAME_ALBUM = "automix_same_album"
-    private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
@@ -2892,10 +2710,6 @@ object AppSettings {
     private const val KEY_EQ_BALANCE = "equalizer_balance"
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
-    private const val KEY_KARAOKE_LEVEL = "karaoke_vocal_level"
-    private const val KEY_KARAOKE_DRUMS = "karaoke_drums_level"
-    private const val KEY_KARAOKE_BASS = "karaoke_bass_level"
-    private const val KEY_KARAOKE_OTHER = "karaoke_other_level"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
@@ -2933,7 +2747,6 @@ object AppSettings {
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
     private const val KEY_HOME_SPEED_DIAL = "home_speed_dial"
-    private const val KEY_KARAOKE_FEATURE = "karaoke_feature"
     private const val KEY_HIDE_HOME_CHIPS = "hide_home_chips"
     private const val KEY_HOME_LAYOUT = "home_layout"
     private const val KEY_HIDE_HOME_MOODS = "hide_home_moods"
@@ -3031,6 +2844,4 @@ object AppSettings {
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }
-
-
 

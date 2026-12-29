@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.SystemClock
 import com.music.bitchord.R
 import com.music.bitchord.data.TrackLog
-import com.music.bitchord.playback.smart.AutomixAnalysisSource
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -80,6 +79,21 @@ object AudioCache {
     private const val TAG = "BitChord"
 
     /**
+     * Marker on a private playback URI for analysis-only reads (version
+     * alignment, the lyrics share video): the read must land on the canonical
+     * YouTube Opus rendition, bypassing whatever source playback is using.
+     * The plain video id is the cache key pinned to that YouTube copy;
+     * suffixed keys (`#alt`, `#hifi`, ...) belong to substitutes or upgrades.
+     */
+    const val ANALYSIS_OPUS_PARAMETER = "analysis_opus"
+
+    /** A private playback URI for an analysis-only read of [videoId]'s YouTube Opus. */
+    fun analysisOpusUri(videoId: String): String =
+        "bitchord://watch?v=$videoId&$ANALYSIS_OPUS_PARAMETER=1"
+
+    fun requestsAnalysisOpus(marker: String?): Boolean = marker == "1"
+
+    /**
      * The disk budget, straight from [AppSettings] — 256MB by default,
      * adjustable up to 10GB — or
      * unlimited — from Settings. Least-recently-used entries are dropped past it, so it's a
@@ -119,7 +133,7 @@ object AudioCache {
      * How much a cache writer holds before committing it to disk where other
      * readers can see it. Media3's default is 5 MiB — more than most whole
      * songs here — so a track the player was preloading stayed invisible for
-     * as long as its paused load kept the entry open: Automix's analyzer saw
+     * as long as its paused load kept the entry open: a reader saw
      * nothing cached, its own fetch lost the entry's lock and wrote nothing,
      * and the next song sat on "waiting" until a seek dropped the preload and
      * the bytes were finally committed. At 1 MiB they show up as they arrive.
@@ -647,7 +661,7 @@ object AudioCache {
      *
      * The origin alone is not what the Cached songs folder shows. An entry is
      * listed only once the player has actually played the track from it
-     * ([META_PLAYED]) — not for Automix's own YouTube Opus copy
+     * ([META_PLAYED]) — not for the analysis-only YouTube Opus copy
      * ([META_ANALYSIS]), which is a separate download made for analysis even
      * while the track plays from JioSaavn or an addon, and not for read-ahead
      * of a track the queue never reached.
@@ -777,11 +791,9 @@ object AudioCache {
         val key = spec.key ?: keyFactory.buildCacheKey(spec)
         val origin = originOf(spec.uri, mediaId, servedUrl)
         val song = notedSongs[mediaId]
-        // Automix's analysis-only read: its own YouTube Opus download, made
+        // The analysis-only read: its own YouTube Opus download, made
         // whatever the track is actually playing from. Never playback.
-        val analysis = AutomixAnalysisSource.requestsYouTubeOpus(
-            spec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
-        )
+        val analysis = requestsAnalysisOpus(spec.uri.getQueryParameter(ANALYSIS_OPUS_PARAMETER))
         runCatching {
             val meta = cache.getContentMetadata(key)
             fun has(name: String) = meta.get(name, null as String?) != null
@@ -1076,10 +1088,10 @@ object AudioCache {
 
     /**
      * Drops every entry an addon or module filled ([Origin.OTHER]) that cannot
-     * be kept — see [keepsAddonCopy] — and every copy Automix downloaded for
-     * analysis alone that playback never read, except the ones belonging to
-     * [keep]: the tracks around the playhead, whose bytes are still being
-     * read, seeked through and analysed.
+     * be kept — see [keepsAddonCopy] — and every copy downloaded for analysis
+     * alone that playback never read, except the ones belonging to [keep]:
+     * the tracks around the playhead, whose bytes are still being read and
+     * seeked through.
      *
      * A complete addon copy stays, and plays straight off disk next time —
      * after a restart, or with no connection at all. What goes is what cannot
@@ -1091,7 +1103,7 @@ object AudioCache {
      *
      * @param keepAnalysis leaves the analysis-only copies alone, for a caller
      *   that is only after the addon entries — a lowered quality ceiling, which
-     *   says nothing about Automix's YouTube Opus heads for the tracks ahead.
+     *   says nothing about the analysis-only YouTube Opus heads for the tracks ahead.
      */
     fun dropForeignEntries(keep: Set<String>, keepAnalysis: Boolean = false) {
         if (!::cache.isInitialized) return
@@ -1168,7 +1180,7 @@ object AudioCache {
     /** Set once a non-analysis request — the player or its read-ahead — has read this entry. */
     private const val META_PLAYBACK = "bc_playback"
 
-    /** Set on an entry Automix's analysis-only YouTube Opus fetch filled. */
+    /** Set on an entry the analysis-only YouTube Opus fetch filled. */
     private const val META_ANALYSIS = "bc_analysis"
 
     /** Set once the player has played the track from this entry. */
@@ -1256,12 +1268,10 @@ object AudioCache {
         if (uri.scheme != "bitchord" || uri.authority != "watch") return
         val videoId = uri.getQueryParameter("v") ?: return
         // A rendition of its own (an upgrade, a revert), the watch's capped
-        // copy and Automix's Opus are none of this: each has its own entry.
+        // copy and the analysis Opus are none of this: each has its own entry.
         if (QualityUpgrade.cacheTag(uri) != null ||
             uri.getQueryParameter(WATCH_READ_PARAM) != null ||
-            AutomixAnalysisSource.requestsYouTubeOpus(
-                uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
-            )
+            requestsAnalysisOpus(uri.getQueryParameter(ANALYSIS_OPUS_PARAMETER))
         ) {
             return
         }
@@ -1363,10 +1373,10 @@ object AudioCache {
      * Always the Opus, whatever playback is using: Direct Source Stream, a
      * source ranked above YouTube, JioSaavn or a lossless upgrade. The key is
      * pinned to the plain `videoId` entry — the one reserved for YouTube's
-     * Opus, filled by Automix's analysis and by any play that wasn't
+     * Opus, filled by analysis reads and by any play that wasn't
      * substituted — rather than derived by [keyFactory], which would name the
      * `#alt` entry an addon's file lives in whenever a source is ranked first.
-     * The URI carries [AutomixAnalysisSource]'s marker, so a gap the cache
+     * The URI carries [ANALYSIS_OPUS_PARAMETER]'s marker, so a gap the cache
      * doesn't hold is resolved straight to YouTube: no Direct Source hold, no
      * [StreamChoice] pin, no upgrade swapped in. What it fetches stays on disk
      * under that entry, tagged as a non-playback read.
@@ -1382,7 +1392,7 @@ object AudioCache {
             .setUpstreamDataSourceFactory(upstream)
             .setCacheKeyFactory { videoId }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        return factory to Uri.parse(AutomixAnalysisSource.opusUri(videoId))
+        return factory to Uri.parse(analysisOpusUri(videoId))
     }
 
     private var job: Job? = null
@@ -1867,7 +1877,7 @@ object AudioCache {
         if (!::cache.isInitialized) return false
         val videoId = uri.getQueryParameter("v") ?: return false
         if (alignmentHeadComplete(videoId)) return true
-        val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
+        val opus = Uri.parse(analysisOpusUri(videoId))
         // A previous round that wrote nothing would otherwise block retries
         // for the rest of the session.
         if (videoId !in analysisHeadsInFlight) {
@@ -1934,7 +1944,7 @@ object AudioCache {
      */
     private fun alignmentPrefixBytes(videoId: String): Long {
         val watch = Uri.parse("bitchord://watch?v=$videoId")
-        val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
+        val opus = Uri.parse(analysisOpusUri(videoId))
         val renditions = renditionsOf(watch)
         val sameSource = renditions
             .filter { !it.key.endsWith("#alt") }
@@ -1991,8 +2001,8 @@ object AudioCache {
                     cacheKey = videoId,
                     // Do not inherit a JioSaavn/lossless StreamChoice from
                     // playback. The base key is reserved for the lightweight
-                    // YouTube Opus copy used by Automix analysis.
-                    uri = Uri.parse(AutomixAnalysisSource.opusUri(videoId)),
+                    // YouTube Opus copy used by analysis reads.
+                    uri = Uri.parse(analysisOpusUri(videoId)),
                     position = 0,
                     length = want,
                     pinKey = true,
@@ -2116,10 +2126,8 @@ object AudioCache {
     /**
      * True once every byte of [uri]'s rendition is on disk.
      *
-     * Automix's analyzer needs this before it can safely decode a track: a
-     * partially fetched file may not even have a parsable container, and
-     * analysing the head of a track whose tail hasn't arrived would produce a
-     * grid for audio the listener will never reach through that transition.
+     * Version alignment needs this before it can safely decode a track: a
+     * partially fetched file may not even have a parsable container.
      *
      * Reads the content length Media3 already recorded against this cache key
      * (from the upstream response, the first time anything read this rendition)
@@ -2181,7 +2189,7 @@ object AudioCache {
     }
 
     /**
-     * One rendition of a recording, as Automix's analyzer sees it.
+     * One rendition of a recording, as version alignment sees it.
      *
      * [key] is a cache key, not a URI: the point of this type is to name a
      * rendition the *player* is not using, which no URI in hand refers to.
@@ -2205,9 +2213,8 @@ object AudioCache {
      * lightest complete rendition is the one that was available earliest.
      *
      * Callers must still check the durations agree before treating two
-     * renditions as interchangeable — see [TrackAnalyzer]. A `#alt` entry comes
-     * from a different source and can be a different cut of the same song,
-     * where a shared beat grid would put every anchor seconds off.
+     * renditions as interchangeable. A `#alt` entry comes from a different
+     * source and can be a different cut of the same song.
      */
     fun renditionsOf(uri: Uri): List<Rendition> {
         if (!::cache.isInitialized) return emptyList()
@@ -2331,9 +2338,9 @@ object AudioCache {
         override fun createDataSource(): DataSource = object : DataSource {
             override fun addTransferListener(transferListener: TransferListener) {}
             override fun open(dataSpec: DataSpec): Long =
-                throw IOException("Automix analysis reads only cached bytes; no upstream is wired up")
+                throw IOException("Analysis reads only cached bytes; no upstream is wired up")
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                throw IOException("Automix analysis reads only cached bytes; no upstream is wired up")
+                throw IOException("Analysis reads only cached bytes; no upstream is wired up")
             override fun getUri(): Uri? = null
             override fun close() {}
         }

@@ -125,9 +125,8 @@ data class State(
     val repeat: String = "off",
     val shuffle: Boolean = false,
     /**
-     * How fast the track's own clock runs: 1, except while automix
-     * tempo-matches two tracks. The other device runs its playhead at this
-     * rate between frames, so its bar keeps step through a mix.
+     * How fast the track's own clock runs. The other device runs its playhead
+     * at this rate between frames, so its bar keeps step.
      */
     val rate: Float = 1f,
 ) : ConnectMessage

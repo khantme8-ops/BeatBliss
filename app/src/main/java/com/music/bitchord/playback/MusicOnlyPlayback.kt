@@ -29,8 +29,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [PlaybackService] converts the playing row and the next one, so a blend into
  * the next track is planned against the song rather than found to be a video
  * when it arrives. A converted row is an ordinary audio row — no `&m=1`, not
- * video-origin — which is all it takes for Automix, crossfade and the source
- * upgrade path to treat it like any other song. See [asMusicOnlyOf].
+ * video-origin — which is all it takes for crossfade and the source upgrade
+ * path to treat it like any other song. See [asMusicOnlyOf].
  *
  * The audio row comes from an installed addon when one has the recording, and
  * otherwise from YouTube Music's own audio version. Both lookups run at once,
@@ -172,8 +172,8 @@ object MusicOnlyPlayback {
 /**
  * This audio version, standing in [video]'s place in the queue.
  *
- * Not video-origin, unlike the player menu's switch: that flag is what keeps
- * Automix off a row, and the point of converting ahead of time is to have it on.
+ * Not video-origin, unlike the player menu's switch: converting ahead of
+ * time is the point.
  */
 fun Song.asMusicOnlyOf(video: Song): Song = copy(
     isVideoOrigin = false,
