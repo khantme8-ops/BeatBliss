@@ -188,6 +188,32 @@
   .download h2{margin:0;font-size:clamp(42px,6.6vw,80px);font-weight:700;letter-spacing:-.026em;line-height:1.05}
   .download p{margin:22px auto 0;max-width:540px;font-size:clamp(17px,2.2vw,21px);line-height:1.48;color:#d6d6da;font-weight:500}
 
+  /* ---------- Privacy Policy ---------- */
+  .privacy{border-top:1px solid var(--line);padding:110px 0 120px;scroll-margin-top:52px}
+  .privacy-grid{display:grid;grid-template-columns:330px 1fr;gap:64px;align-items:start}
+  .privacy-intro{position:sticky;top:96px}
+  .privacy-intro h2{margin:0;font-size:clamp(38px,4.6vw,56px);font-weight:700;letter-spacing:-.025em;line-height:1.06}
+  .privacy-intro h2 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .privacy-intro .updated{margin:18px 0 0;font-size:15px;color:var(--grey);font-weight:500}
+  .privacy-intro .lede-sm{margin:22px 0 0;font-size:18px;line-height:1.52;color:#d6d6da;font-weight:500}
+  .privacy-chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:28px}
+  .privacy-chips span{padding:8px 14px;border:1px solid rgba(255,255,255,.24);border-radius:980px;font-size:13.5px;font-weight:600;color:#f5f5f7;background:rgba(255,255,255,.04)}
+  .privacy-doc{min-width:0}
+  .privacy-doc section{padding:30px 0;border-bottom:1px solid var(--line)}
+  .privacy-doc section:first-child{padding-top:6px}
+  .privacy-doc section:last-child{border-bottom:0;padding-bottom:0}
+  .privacy-doc h3{margin:0 0 12px;font-size:23px;font-weight:700;letter-spacing:-.016em}
+  .privacy-doc h3 .num{color:var(--red);margin-right:10px}
+  .privacy-doc p,.privacy-doc li{font-size:16.5px;line-height:1.62;color:#c7c7cc;font-weight:450}
+  .privacy-doc p{margin:0 0 14px}
+  .privacy-doc p:last-child{margin-bottom:0}
+  .privacy-doc ul{margin:0;padding-left:22px}
+  .privacy-doc li{margin:6px 0}
+  .privacy-doc li::marker{color:var(--red)}
+  .privacy-doc strong{color:#f5f5f7;font-weight:650}
+  .privacy-doc a{color:var(--blue)}
+  .privacy-doc a:hover{text-decoration:underline}
+
   /* ---------- Footer ---------- */
   footer{border-top:1px solid var(--line);padding:34px 0 48px;color:var(--grey);font-size:13px;line-height:1.65}
   .foot{display:flex;flex-wrap:wrap;gap:18px 40px;justify-content:space-between;align-items:center}
@@ -212,6 +238,9 @@
     .statement{padding:100px 24px 90px}
     .features{padding:80px 0 90px}
     .download{padding:100px 24px 110px}
+    .privacy{padding:80px 0 90px}
+    .privacy-grid{grid-template-columns:1fr;gap:40px}
+    .privacy-intro{position:static}
     .stage{margin-top:52px}
     .stage .center{width:52vw;border-radius:34px;padding:7px}
     .stage .side{width:40vw;border-radius:30px;padding:6px}
@@ -261,6 +290,7 @@
     <nav class="navlinks" aria-label="Main">
       <a href="#overview">Overview</a>
       <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
       <a href="#download">Download</a>
     </nav>
     <div class="nav-right">
@@ -407,6 +437,95 @@
       </a>
     </div>
   </section>
+
+  <!-- PRIVACY POLICY -->
+  <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap privacy-grid">
+      <div class="privacy-intro">
+        <h2 id="privacy-title">Privacy<br><span class="grad">Policy.</span></h2>
+        <p class="updated">Last updated: December 29, 2026</p>
+        <p class="lede-sm">Your music is yours. BeatBliss is built so the developer never needs your personal data to give you a great player.</p>
+        <div class="privacy-chips" aria-label="Privacy summary">
+          <span>No ads</span>
+          <span>No tracking by the developer</span>
+          <span>Your library stays on your device</span>
+        </div>
+      </div>
+
+      <div class="privacy-doc">
+        <section>
+          <h3><span class="num">01</span>Overview</h3>
+          <p>This Privacy Policy explains how <strong>BeatBliss</strong>, a free and open-source music player for Android developed by <strong>Hein Min Khant</strong>, handles information when you use the app or this website.</p>
+          <p>BeatBliss does not require you to create an account with the developer, and the developer does not operate servers that collect or store your personal data.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">02</span>Information the developer collects</h3>
+          <p><strong>None.</strong> The developer does not collect, sell, rent, or share your personal information. BeatBliss contains no advertising, and the developer does not use your data for marketing or profiling.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">03</span>Information stored on your device</h3>
+          <p>To make the player work the way you like, BeatBliss stores information locally on your device, such as:</p>
+          <ul>
+            <li>Your settings and playback preferences</li>
+            <li>Your library, favorites, playlists, and listening history</li>
+            <li>Songs you choose to download for offline listening</li>
+            <li>Your sign-in session, if you choose to sign in (see below)</li>
+          </ul>
+          <p style="margin-top:14px">This information stays on your device unless a feature you use sends a request to a third-party service, as described next.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">04</span>Third-party services</h3>
+          <p>BeatBliss connects to third-party services so you can search for, stream, and download music, and view artwork and lyrics. When the app makes these requests, those services may receive technical information that is part of any internet connection, such as your IP address, device and network information, and the content you request.</p>
+          <p>App updates are checked and downloaded through <strong>GitHub</strong>. Links in the app or on this website may also take you to services such as GitHub, Telegram, or Facebook.</p>
+          <p>Each third-party service handles information under its own privacy policy, which we encourage you to review. The developer does not control, and is not responsible for, the privacy practices of those services.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">05</span>Optional Google sign-in</h3>
+          <p>You may optionally sign in with a Google account to access your personal music library and playlists. Sign-in is handled by <strong>Google</strong> — the developer never receives or stores your Google password.</p>
+          <p>Information associated with your Google account is handled by Google under the Google Privacy Policy. You can sign out at any time in the app, and you can also review or revoke access from your Google account settings.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">06</span>Permissions</h3>
+          <p>BeatBliss requests only the device permissions it needs for the features you use — for example, internet access for streaming, notifications for playback controls, and access to storage or media so downloaded songs can be saved on your device. You can review or change these permissions at any time in your Android settings, though some features may not work without them.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">07</span>This website</h3>
+          <p>This website does not use cookies or analytics to track you, and it does not ask you for personal information. The hosting provider may process standard technical logs, such as IP addresses, as part of delivering the site securely.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">08</span>Your choices</h3>
+          <ul>
+            <li><strong>Sign out</strong> of your Google account in the app at any time.</li>
+            <li><strong>Delete downloads</strong> and clear listening history or app data from the app or your Android settings.</li>
+            <li><strong>Uninstall</strong> BeatBliss to remove the app and its locally stored data from your device.</li>
+          </ul>
+          <p style="margin-top:14px">Because the developer does not collect your personal data, there is no developer-held account or database of your information to request, correct, or delete.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">09</span>Children</h3>
+          <p>BeatBliss is a general-audience music player and is not directed at children. The developer does not knowingly collect personal information from anyone, including children.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">10</span>Changes to this policy</h3>
+          <p>If this Privacy Policy changes, the updated version will be published on this page with a new “Last updated” date. Continued use of BeatBliss after an update means you accept the revised policy.</p>
+        </section>
+
+        <section>
+          <h3><span class="num">11</span>Contact</h3>
+          <p>Questions about this Privacy Policy? Reach the developer, <strong>Hein Min Khant</strong>, through the <a href="https://github.com/khantme8-ops/BeatBliss" target="_blank" rel="noopener">BeatBliss project on GitHub</a>.</p>
+        </section>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
@@ -416,6 +535,7 @@
       <nav class="foot-links" aria-label="Links">
         <a href="https://github.com/khantme8-ops/BeatBliss" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/khantme8-ops/BeatBliss/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="#privacy">Privacy Policy</a>
         <a href="#download">Download</a>
       </nav>
     </div>
@@ -453,7 +573,8 @@
     ".statement h2", ".showcase h2", ".showcase .sub",
     ".shot .phone-shot", ".shot figcaption",
     ".features h2", ".features .sub", ".card",
-    ".download .mark", ".download h2", ".download p", ".download .cta-row"
+    ".download .mark", ".download h2", ".download p", ".download .cta-row",
+    ".privacy-intro", ".privacy-doc section"
   ];
   var items = [];
   groups.forEach(function(sel){
