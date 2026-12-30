@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.ui.components.IosSwitch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -312,6 +313,25 @@ fun SourcesScreen(
             RowDivider()
             AddSourceRow(
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
+            )
+        }
+
+        // Jamendo is the one built-in that needs a credential, and it is the
+        // user's own: the free client ID from devportal.jamendo.com. Empty
+        // keeps the source inactive even when its switch is on.
+        val jamendoClientId by AppSettings.jamendoClientId.collectAsStateWithLifecycle()
+        SettingsGroup(
+            header = stringResource(R.string.jamendo_client_id),
+            footer = stringResource(R.string.jamendo_client_id_footer),
+        ) {
+            OutlinedTextField(
+                value = jamendoClientId,
+                onValueChange = { AppSettings.setJamendoClientId(it) },
+                placeholder = { Text(stringResource(R.string.jamendo_client_id_placeholder)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
 
@@ -876,6 +896,11 @@ private fun SourceRow(
                 SourceKind.CUSTOM_MODULE -> SfIcons.Extension
                 SourceKind.MODULE -> SfIcons.Extension
                 SourceKind.JIOSAAVN -> SfIcons.GraphicEq // or some other icon
+                SourceKind.AUDIUS -> SfIcons.Waves
+                SourceKind.JAMENDO -> SfIcons.MusicNote
+                SourceKind.OPENVERSE -> SfIcons.Language
+                SourceKind.INTERNET_ARCHIVE -> SfIcons.LibraryMusic
+                SourceKind.RADIO_BROWSER -> SfIcons.Radio
                 SourceKind.YOUTUBE -> SfIcons.PlayCircle
             },
             contentDescription = null,
@@ -1101,6 +1126,16 @@ private fun AudioQuality.localizedLabel(): String = stringResource(
 private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     !isComplete -> stringResource(R.string.source_setup_required)
     kind == SourceKind.JIOSAAVN -> stringResource(R.string.jiosaavn_mismatch_warning)
+    kind == SourceKind.AUDIUS -> stringResource(R.string.audius_mismatch_warning)
+    kind == SourceKind.JAMENDO ->
+        if (AppSettings.jamendoClientId.value.isBlank()) {
+            stringResource(R.string.jamendo_client_id_needed)
+        } else {
+            stringResource(R.string.jamendo_mismatch_warning)
+        }
+    kind == SourceKind.OPENVERSE -> stringResource(R.string.openverse_mismatch_warning)
+    kind == SourceKind.INTERNET_ARCHIVE -> stringResource(R.string.archive_mismatch_warning)
+    kind == SourceKind.RADIO_BROWSER -> stringResource(R.string.radio_browser_live_warning)
     // Downloads are a line of their own under this one — see [SourceRow].
     health is SourceHealth.Ok -> listOfNotNull(
         health.detail,

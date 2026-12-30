@@ -149,6 +149,30 @@ enum class ThemeMode(val label: String) {
 enum class AppFont { DEFAULT, LEGACY, MYANMAR, INTER }
 
 /**
+ * Whole-app background colour, picked in Settings > Appearance.
+ *
+ * [DEFAULT] keeps the plain light/dark background the app has always had, so
+ * existing installs see no change. The five greens are the middle shades of
+ * the user's fern palette (near-black and near-white ends left out), plus
+ * [ICE_BLUE], a soft radial blue gradient (deep blue centre fading to
+ * near-white edges; [argb] is only its representative mid shade, for the
+ * label — the gradient itself is drawn by the theme). [argb] is otherwise
+ * the exact background; [darkBackground] says whether content on it is
+ * light — the
+ * two deep greens take white text, the lighter shades take black, by
+ * measured contrast (white on #57A02B is only 3.25:1, black 6.47:1).
+ */
+enum class BackgroundTheme(val argb: Long?, val darkBackground: Boolean?) {
+    DEFAULT(null, null),
+    FERN_1(0xFF234512, true),
+    FERN_2(0xFF3B6E1D, true),
+    FERN_3(0xFF57A02B, false),
+    FERN_4(0xFF86C65C, false),
+    FERN_5(0xFFBCE29F, false),
+    ICE_BLUE(0xFF77A3E2, false),
+}
+
+/**
  * Which of the equaliser's two tabs is driving the sound.
  *
  * One at a time rather than both at once: they are two ways of describing the
@@ -482,6 +506,7 @@ object AppSettings {
 
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
+    val backgroundTheme = MutableStateFlow(BackgroundTheme.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
@@ -937,6 +962,9 @@ object AppSettings {
     val resonanceThresholdPercent = MutableStateFlow(DEFAULT_RESONANCE_THRESHOLD_PERCENT)
     val spotifySpdcToken = MutableStateFlow("")
 
+    /** The user's own free Jamendo client ID; empty keeps the Jamendo source inactive. */
+    val jamendoClientId = MutableStateFlow("")
+
     // ── Discord Rich Presence ───────────────────────────────────────────
 
     /**
@@ -1200,6 +1228,9 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        backgroundTheme.value = runCatching {
+            BackgroundTheme.valueOf(prefs.getString(KEY_BACKGROUND_THEME, null) ?: BackgroundTheme.DEFAULT.name)
+        }.getOrDefault(BackgroundTheme.DEFAULT)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -1324,6 +1355,7 @@ object AppSettings {
             prefs.getInt(KEY_RESONANCE_THRESHOLD_PERCENT, DEFAULT_RESONANCE_THRESHOLD_PERCENT)
                 .coerceIn(MIN_RESONANCE_THRESHOLD_PERCENT, MAX_RESONANCE_THRESHOLD_PERCENT)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
+        jamendoClientId.value = prefs.getString(KEY_JAMENDO_CLIENT_ID, "").orEmpty()
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -1709,6 +1741,11 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setBackgroundTheme(value: BackgroundTheme) {
+        backgroundTheme.value = value
+        prefs.edit().putString(KEY_BACKGROUND_THEME, value.name).apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2250,6 +2287,12 @@ object AppSettings {
         if (value.isBlank()) ScrobbleRetry.clearResonance()
     }
 
+    fun setJamendoClientId(value: String) {
+        val normalized = value.trim()
+        jamendoClientId.value = normalized
+        prefs.edit().putString(KEY_JAMENDO_CLIENT_ID, normalized).apply()
+    }
+
     fun setResonancePrimaryArtistOnly(value: Boolean) {
         resonancePrimaryArtistOnly.value = value
         prefs.edit().putBoolean(KEY_RESONANCE_PRIMARY_ARTIST_ONLY, value).apply()
@@ -2712,6 +2755,7 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
+    private const val KEY_BACKGROUND_THEME = "background_theme"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
@@ -2827,6 +2871,7 @@ object AppSettings {
     private const val KEY_RESONANCE_THRESHOLD_PERCENT = "resonance_threshold_percent"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
 
+    private const val KEY_JAMENDO_CLIENT_ID = "jamendo_client_id"
     private const val KEY_DISCORD_USERNAME = "discord_username"
     private const val KEY_DISCORD_NAME = "discord_name"
     private const val KEY_DISCORD_AVATAR = "discord_avatar"

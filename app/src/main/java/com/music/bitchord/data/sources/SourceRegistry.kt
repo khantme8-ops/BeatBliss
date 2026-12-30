@@ -51,8 +51,11 @@ data class SourceConfig(
      * the rest of the source configuration.
      */
     val proxy: SourceProxy = SourceProxy(),
-    /** JioSaavn is opt-in because catalogue matches can select the wrong recording. */
-    val enabled: Boolean = kind != SourceKind.JIOSAAVN,
+    /**
+     * JioSaavn and Audius are opt-in because catalogue matches can select the
+     * wrong recording — a same-title edit, in Audius's case.
+     */
+    val enabled: Boolean = kind == SourceKind.YOUTUBE || kind.isUserAdded || kind == SourceKind.MODULE,
     /**
      * The addon's `allowDownloads`, as its manifest last said. Stored rather
      * than asked each time so the answer is there without a request — see
@@ -124,14 +127,15 @@ data class SourceConfig(
 
 /**
  * The user's sources, always tried in the fixed order [SourceKind] declares:
- * their own addons first, then JioSaavn, then YouTube Music.
+ * their own addons first, then JioSaavn, then Audius, then YouTube Music.
  *
  * [SourceKind.YOUTUBE] is seeded on first run and cannot be deleted, only
  * disabled — it needs no configuration, so a "remove" would delete something
  * the user could not then re-create by typing anything in, it would just be a
  * switch that hides itself. Addons are entirely optional: with none
  * configured, YouTube is the only active source on a fresh install. JioSaavn
- * is present but off until the user accepts its catalogue-matching risk.
+ * and Audius are present but off until the user accepts their
+ * catalogue-matching risk.
  */
 object SourceRegistry {
 
@@ -188,7 +192,7 @@ object SourceRegistry {
     ): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
         // built-in kind picks it up for existing installs too. SourceConfig's
-        // default is the policy: JioSaavn off, YouTube on.
+        // default is the policy: JioSaavn and Audius off, YouTube on.
         val seeded = stored + BUILT_IN_KINDS
             .filter { kind -> stored.none { it.kind == kind } }
             .map { SourceConfig(kind = it) }
@@ -201,6 +205,9 @@ object SourceRegistry {
                 when {
                     config.kind == SourceKind.YOUTUBE && !config.enabled -> config.copy(enabled = true)
                     config.kind == SourceKind.JIOSAAVN && forceJioSaavnOff -> config.copy(enabled = false)
+                    // A live station has no end to download; keep it out of the download walk.
+                    config.kind == SourceKind.RADIO_BROWSER && config.allowDownloads ->
+                        config.copy(allowDownloads = false)
                     else -> config
                 }
             }
@@ -620,6 +627,11 @@ object SourceRegistry {
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MODULE -> ModuleSource(config)
         SourceKind.JIOSAAVN -> JioSaavnSource(config)
+        SourceKind.AUDIUS -> AudiusSource(config)
+        SourceKind.JAMENDO -> JamendoSource(config) { com.music.bitchord.data.settings.AppSettings.jamendoClientId.value }
+        SourceKind.OPENVERSE -> OpenverseSource(config)
+        SourceKind.INTERNET_ARCHIVE -> InternetArchiveSource(config)
+        SourceKind.RADIO_BROWSER -> RadioBrowserSource(config)
         SourceKind.YOUTUBE -> YouTubeSource(config)
     }
 
@@ -664,7 +676,11 @@ object SourceRegistry {
             .build()
             .toString()
 
-    private val BUILT_IN_KINDS = listOf(SourceKind.JIOSAAVN, SourceKind.YOUTUBE)
+    private val BUILT_IN_KINDS = listOf(
+        SourceKind.JIOSAAVN, SourceKind.AUDIUS, SourceKind.JAMENDO,
+        SourceKind.OPENVERSE, SourceKind.INTERNET_ARCHIVE, SourceKind.RADIO_BROWSER,
+        SourceKind.YOUTUBE,
+    )
 
     private const val KEY_SOURCES = "sources"
     /** One-shot migration: existing users must explicitly opt in again. */

@@ -138,6 +138,62 @@ enum class SourceKind(
     ),
 
     /**
+     * Audius, the independent-artist catalogue. Behind JioSaavn because its
+     * strength is remixes and originals rather than the recording a queued
+     * track usually names, and opt-in for the same reason JioSaavn is: a
+     * same-title edit is a plausible wrong match. No account or key — the
+     * public API only asks for an `app_name`.
+     */
+    AUDIUS(
+        label = "Audius",
+        detail = "Optional Audius streams up to 320kbps MP3. Independent artists, remixes and edits — matching can select a different version.",
+        labels = listOf("High Quality", "320kbps", "Independent"),
+        needsServer = false,
+        canServeLossless = false,
+        rank = 3,
+    ),
+
+    /** Jamendo's Creative Commons catalogue; needs the user's own free client ID. */
+    JAMENDO(
+        label = "Jamendo",
+        detail = "Optional Jamendo streams up to 320kbps MP3. Creative Commons and independent music; needs your own free Jamendo client ID.",
+        labels = listOf("High Quality", "320kbps", "Creative Commons"),
+        needsServer = false,
+        canServeLossless = false,
+        rank = 4,
+    ),
+
+    /** Openverse: WordPress's index of openly licensed audio. Anonymous and rate-limited. */
+    OPENVERSE(
+        label = "Openverse",
+        detail = "Optional Openverse audio from openly licensed catalogues. Matching can select a different version.",
+        labels = listOf("Open licence", "Independent"),
+        needsServer = false,
+        canServeLossless = false,
+        rank = 5,
+    ),
+
+    /** Internet Archive audio items; uploader-claimed metadata, so matching is the least certain. */
+    INTERNET_ARCHIVE(
+        label = "Internet Archive",
+        detail = "Optional Internet Archive audio. Covers, live recordings and uploads can match instead of the original song.",
+        labels = listOf("Archive", "Independent"),
+        needsServer = false,
+        canServeLossless = false,
+        rank = 6,
+    ),
+
+    /** Live radio stations. Search-box only: a station is never a queued recording. */
+    RADIO_BROWSER(
+        label = "Radio Browser",
+        detail = "Optional live radio stations from the Radio Browser directory. Search a station name to listen live.",
+        labels = listOf("Live radio", "Stations"),
+        needsServer = false,
+        canServeLossless = false,
+        rank = 7,
+    ),
+
+    /**
      * The source the app was built on, listed here so it always has a fixed
      * place: second, behind the module source. It cannot be removed — see
      * [SourceRegistry]. Nothing else in the app can supply a home feed, a
@@ -150,7 +206,7 @@ enum class SourceKind(
         labels = listOf("Lossy", "Full catalogue", "Radio"),
         needsServer = false,
         canServeLossless = false,
-        rank = 3,
+        rank = 8,
     ),
     ;
 

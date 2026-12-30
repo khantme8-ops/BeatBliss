@@ -15,7 +15,9 @@ import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,6 +116,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.music.bitchord.ui.theme.backgroundBrush
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
@@ -170,6 +174,7 @@ import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.BackgroundTheme
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
@@ -292,6 +297,7 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val backgroundTheme by AppSettings.backgroundTheme.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -1187,6 +1193,70 @@ fun SettingsScreen(
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
+            }
+            // Whole-app background: Default (plain light/dark), the five
+            // fern greens and the light blue-white. Swatches rather than a
+            // segmented control — the colour is the label. Selecting applies
+            // at once, here included.
+            val backgroundThemeTitle = stringResource(R.string.background_theme)
+            row(backgroundThemeTitle, "background", "colour", "color", "green", "fern", "blue", "white") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = backgroundThemeTitle,
+                    subtitle = backgroundTheme.localizedLabel(),
+                )
+                Row(
+                    modifier = Modifier
+                        .settingsWheel()
+                        .fillMaxWidth()
+                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    BackgroundTheme.entries.forEach { option ->
+                        val selected = option == backgroundTheme
+                        val swatch = option.argb?.let { Color(it) }
+                            ?: MaterialTheme.colorScheme.background
+                        // ICE_BLUE previews its radial gradient, not a flat chip.
+                        val swatchBrush = option.backgroundBrush(Size(100f, 100f))
+                        val checkTint = when (option.darkBackground) {
+                            true -> Color.White
+                            false -> Color.Black
+                            null -> MaterialTheme.colorScheme.onBackground
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (swatchBrush != null) {
+                                        Modifier.background(swatchBrush)
+                                    } else {
+                                        Modifier.background(swatch)
+                                    },
+                                )
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onBackground
+                                    } else {
+                                        MaterialTheme.colorScheme.outline
+                                    },
+                                    shape = CircleShape,
+                                )
+                                .clickable { AppSettings.setBackgroundTheme(option) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = option.localizedLabel(),
+                                    tint = checkTint,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
@@ -2388,6 +2458,13 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
         DownloadQuality.LOSSLESS -> R.string.lossless
     },
 )
+
+/** "Default", or the shade's hex — the swatch itself carries the colour. */
+@Composable
+private fun BackgroundTheme.localizedLabel(): String = when (this) {
+    BackgroundTheme.DEFAULT -> stringResource(R.string.background_theme_default)
+    else -> "#" + (argb ?: 0L).toString(16).uppercase(Locale.ROOT).takeLast(6)
+}
 
 @Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(

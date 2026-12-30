@@ -8,7 +8,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -19,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.data.settings.BackgroundTheme
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -214,15 +221,129 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+/**
+ * The colour scheme for a coloured [BackgroundTheme], or null for
+ * [BackgroundTheme.DEFAULT] (plain light/dark, untouched).
+ *
+ * The background is the exact palette shade. Cards ([surfaceVariant], which
+ * Settings groups and most inset surfaces paint) sit one step off it so they
+ * still read as cards, and every "on" colour follows the shade: white on the
+ * two deep greens, black on the three lighter ones. Muted text
+ * ([onSurfaceVariant]) is a deep or pale green rather than grey, kept dark or
+ * light enough to read on both the background and the card step.
+ */
+private fun backgroundThemeColors(theme: BackgroundTheme) = when (theme) {
+    BackgroundTheme.DEFAULT -> null
+    BackgroundTheme.FERN_1 -> DarkColors.copy(
+        primary = Color.White, onPrimary = Color(0xFF234512),
+        background = Color(0xFF234512), onBackground = Color.White,
+        surface = Color(0xFF2C5518), onSurface = Color.White,
+        surfaceVariant = Color(0xFF1B360E), onSurfaceVariant = Color(0xFFC4DDB2),
+        surfaceContainerHigh = Color(0xFF2C5518),
+        outline = Color(0xFF4A7A34), outlineVariant = Color(0xFF33551F),
+    )
+    BackgroundTheme.FERN_2 -> DarkColors.copy(
+        primary = Color.White, onPrimary = Color(0xFF3B6E1D),
+        background = Color(0xFF3B6E1D), onBackground = Color.White,
+        surface = Color(0xFF477F24), onSurface = Color.White,
+        surfaceVariant = Color(0xFF315C17), onSurfaceVariant = Color(0xFFD6EBC4),
+        surfaceContainerHigh = Color(0xFF477F24),
+        outline = Color(0xFF5E9440), outlineVariant = Color(0xFF47702B),
+    )
+    BackgroundTheme.FERN_3 -> LightColors.copy(
+        primary = Color.Black, onPrimary = Color(0xFF57A02B),
+        background = Color(0xFF57A02B), onBackground = Color.Black,
+        surface = Color(0xFF66B237), onSurface = Color.Black,
+        surfaceVariant = Color(0xFF4C8F24), onSurfaceVariant = Color(0xFF1E3A0E),
+        surfaceContainerHigh = Color(0xFF66B237),
+        outline = Color(0xFF3B6E1D), outlineVariant = Color(0xFF477F24),
+    )
+    BackgroundTheme.FERN_4 -> LightColors.copy(
+        primary = Color.Black, onPrimary = Color(0xFF86C65C),
+        background = Color(0xFF86C65C), onBackground = Color.Black,
+        surface = Color(0xFF96D16E), onSurface = Color.Black,
+        surfaceVariant = Color(0xFF76B54E), onSurfaceVariant = Color(0xFF274A12),
+        surfaceContainerHigh = Color(0xFF96D16E),
+        outline = Color(0xFF57A02B), outlineVariant = Color(0xFF66B237),
+    )
+    BackgroundTheme.FERN_5 -> LightColors.copy(
+        primary = Color.Black, onPrimary = Color(0xFFBCE29F),
+        background = Color(0xFFBCE29F), onBackground = Color.Black,
+        surface = Color(0xFFCBEAB2), onSurface = Color.Black,
+        surfaceVariant = Color(0xFFAAD68A), onSurfaceVariant = Color(0xFF33551B),
+        surfaceContainerHigh = Color(0xFFCBEAB2),
+        outline = Color(0xFF86C65C), outlineVariant = Color(0xFF96D16E),
+    )
+    // Soft radial blue gradient (see [backgroundBrush]): deep blue centre,
+    // near-white edges. [background] is only the flat fallback for places
+    // that paint a plain colour (sheets, backdrop floor) — the pale edge
+    // shade, so those stay light. Cards are translucent white so the
+    // gradient shows through them, and muted text is a deep blue-grey dark
+    // enough to read even over the blue centre.
+    BackgroundTheme.ICE_BLUE -> LightColors.copy(
+        primary = Color.Black, onPrimary = Color(0xFFDDE9F9),
+        background = Color(0xFFC9DAF4), onBackground = Color.Black,
+        surface = Color(0x8CFFFFFF), onSurface = Color.Black,
+        surfaceVariant = Color(0x61FFFFFF), onSurfaceVariant = Color(0xFF1D3A5C),
+        surfaceContainerLowest = Color(0x99FFFFFF),
+        surfaceContainerLow = Color(0x73FFFFFF),
+        surfaceContainer = Color(0x66FFFFFF),
+        surfaceContainerHigh = Color(0x73FFFFFF),
+        surfaceContainerHighest = Color(0x8CFFFFFF),
+        outline = Color(0xFF7FA8D9), outlineVariant = Color(0xFFA3C0EC),
+    )
+}
+
+/**
+ * The gradient a [BackgroundTheme] paints behind the whole app, or null for
+ * the flat themes (they use their scheme background as before). Only
+ * [BackgroundTheme.ICE_BLUE] is a gradient: a soft radial blue, centre a
+ * little above the middle like the reference, fading to near-white at the
+ * edges. Sized from the surface being painted so it always fills it.
+ */
+fun BackgroundTheme.backgroundBrush(size: Size): Brush? = when (this) {
+    BackgroundTheme.ICE_BLUE -> Brush.radialGradient(
+        colorStops = arrayOf(
+            0f to Color(0xFF4F89DB),
+            0.35f to Color(0xFF77A3E2),
+            0.62f to Color(0xFFA3C0EC),
+            0.85f to Color(0xFFC9DAF4),
+            1f to Color(0xFFDDE9F9),
+        ),
+        center = Offset(size.width * 0.5f, size.height * 0.44f),
+        radius = maxOf(size.width, size.height) * 0.68f,
+    )
+    else -> null
+}
+
+/** Paints [theme]'s background (gradient or flat [fallback]) over this scope. */
+fun DrawScope.drawBackgroundTheme(theme: BackgroundTheme, fallback: Color) {
+    val brush = theme.backgroundBrush(size)
+    if (brush != null) drawRect(brush) else drawRect(fallback)
+}
+
+/**
+ * The whole-app background for [theme]: the gradient for ICE_BLUE, the
+ * scheme background for every flat theme, exactly as `.background(...)`
+ * painted it before.
+ */
+@Composable
+fun Modifier.appBackground(theme: BackgroundTheme): Modifier {
+    val fallback = MaterialTheme.colorScheme.background
+    return drawBehind { drawBackgroundTheme(theme, fallback) }
+}
+
 @Composable
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    backgroundTheme: BackgroundTheme = BackgroundTheme.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = backgroundThemeColors(backgroundTheme)
+            ?: if (darkTheme) DarkColors else LightColors,
         typography = when {
             isPersian -> VazirmatnTypography
             font == AppFont.MYANMAR -> MyanmarTypography

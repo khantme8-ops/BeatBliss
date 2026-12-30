@@ -115,10 +115,16 @@ private const val FROST_RESOLUTION_SCALE = 0.25f
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 
-/** Whether the app theme is the light one, read off the surface luminance. */
+/**
+ * Whether glass should take its light treatment (pale tint, dark glyphs).
+ *
+ * Read off the content colour rather than the surface: the plain themes agree
+ * either way, but a mid-green background theme has a surface too dark to call
+ * light while its text is black — white glyphs on that glass would wash out.
+ */
 @Composable
 internal fun isLightGlassTheme(): Boolean =
-    MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    MaterialTheme.colorScheme.onSurface.luminance() < 0.5f
 
 /**
  * The hairline colour for a glass surface's edge, per theme.

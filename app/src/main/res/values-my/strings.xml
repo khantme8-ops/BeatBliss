@@ -360,6 +360,8 @@
     <string name="show_listen_together_button">Listen Together ခလုတ် ပြရန်</string>
     <string name="show_listen_together_button_subtitle">ပိတ်ထားလျှင် ပလေယာတွင် သီချင်းစာသားနှင့် ဖွင့်မည့်စာရင်းကြား အသံအထွက် ခလုတ်သာ ပြမည်</string>
     <string name="theme">အပြင်အဆင်</string>
+    <string name="background_theme">နောက်ခံအရောင်</string>
+    <string name="background_theme_default">မူလ</string>
     <string name="font">ဖောင့်</string>
     <string name="font_default">မူလ</string>
     <string name="font_legacy">ယခင်ပုံစံ</string>
@@ -763,6 +765,15 @@
     <string name="sources_order_header">ရင်းမြစ်များ၊ ဒီအစဉ်အတိုင်း စမ်းတယ်</string>
     <string name="sources_quality_capped">ဒီ ချိတ်ဆက်မှုကို High အရည်အသွေးအောက် သတ်မှတ်ထားလို့ stream တွေကို အဲဒီ ကန့်သတ်ချက်နဲ့ ကိုက်အောင် transcode လုပ်တယ်။ Download တွေကို မထိခိုက်ဘူး။</string>
     <string name="jiosaavn_mismatch_warning">သီချင်းရဲ့ version မှားနဲ့ ကိုက်ညီနိုင်တယ်။ ကိုယ့်အန္တရာယ်နဲ့ကိုယ် ဖွင့်ပါ။</string>
+    <string name="audius_mismatch_warning">မူရင်းသီချင်းအစား remix/edit version နဲ့ ကိုက်ညီနိုင်တယ်။</string>
+    <string name="jamendo_mismatch_warning">Creative Commons catalogue ဖြစ်လို့ version မတူတာ ကိုက်ညီနိုင်တယ်။</string>
+    <string name="jamendo_client_id_needed">ဒီ source သုံးဖို့ အောက်မှာ မင်းရဲ့ free Jamendo client ID ထည့်ပါ။</string>
+    <string name="jamendo_client_id">Jamendo client ID</string>
+    <string name="jamendo_client_id_footer">Jamendo က devportal.jamendo.com ကနေ ရတဲ့ မင်းကိုယ်ပိုင် free client ID လိုတယ်။ မထည့်ရင် Jamendo source အလုပ်မလုပ်ဘူး။</string>
+    <string name="jamendo_client_id_placeholder">Jamendo client ID ကူးထည့်ပါ</string>
+    <string name="openverse_mismatch_warning">Open licence audio ဖြစ်လို့ version မတူတာ ကိုက်ညီနိုင်တယ်။</string>
+    <string name="archive_mismatch_warning">Cover/live version တွေက မူရင်းသီချင်းအစား ကိုက်ညီနိုင်တယ်။</string>
+    <string name="radio_browser_live_warning">Live radio station တွေ။ နားထောင်ဖို့ station နာမည် ရှာပါ။</string>
     <string name="enable_jiosaavn">JioSaavn ဖွင့်မလား?</string>
     <string name="enable_anyway">ဘာပဲဖြစ်ဖြစ် ဖွင့်ရန်</string>
     <string name="sources_subtitle">အသံ ဘယ်ကလာလဲနဲ့ သုံးတဲ့ အစဉ်</string>
