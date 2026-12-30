@@ -129,6 +129,35 @@ object Innertube {
     @Volatile
     private var preferFallbackHost = false
 
+    /**
+     * BeatBliss proxy (Vercel, US region) for region-blocked networks.
+     *
+     * Where YouTube Music has not launched (e.g. Myanmar) both direct hosts
+     * answer browse/search empty from a local IP, so anonymous Innertube
+     * JSON requests fall back to this proxy, which re-issues them from a US
+     * IP. Only the small API JSON goes through it — audio stream URLs are
+     * fetched and played direct, never proxied. Signed-in requests never
+     * use it either: the session cookie must not leave the phone for a
+     * third-party hop, so [postMusic] only allows the proxy when there is
+     * no cookie, and signed-in public pages reach it through the existing
+     * anonymous retry in [browse].
+     */
+    private const val PROXY_URL =
+        "https://beatbliss-proxy-khantme8-6543.vercel.app/api/proxy"
+
+    /** Sentinel "base" for the proxy route in [postWithHostFallback]. */
+    private const val PROXY_BASE = "beatbliss-proxy"
+
+    /**
+     * Set once the proxy has answered where the direct hosts could not, so
+     * later anonymous requests go straight there instead of paying an
+     * empty direct round trip on every call. Process-lifetime only, like
+     * [preferFallbackHost]: a VPN coming on is picked up when the proxy
+     * next fails and a direct host answers.
+     */
+    @Volatile
+    private var preferProxy = false
+
     private const val MUSIC_ORIGIN = "https://music.youtube.com"
     private const val YOUTUBE_ORIGIN = "https://www.youtube.com"
 
@@ -1404,12 +1433,25 @@ object Innertube {
      */
     private suspend fun postWithHostFallback(
         endpoint: String,
+        allowProxy: Boolean = false,
         request: suspend (base: String) -> JsonObject,
     ): JsonObject {
-        val bases = if (preferFallbackHost) {
-            listOf(FALLBACK_BASE, MUSIC_BASE)
-        } else {
-            listOf(MUSIC_BASE, FALLBACK_BASE)
+        // Direct first so VPN-on / launched-region users never touch the
+        // proxy; the proxy sits ahead of the fallback host because that
+        // host is region-blocked from the same IPs as the Music host,
+        // while the proxy changes the IP itself. Once the proxy has
+        // answered, it goes first for the rest of the process.
+        val bases = when {
+            allowProxy && preferProxy ->
+                listOf(PROXY_BASE, MUSIC_BASE, FALLBACK_BASE)
+            preferFallbackHost ->
+                listOf(FALLBACK_BASE) +
+                    (if (allowProxy) listOf(PROXY_BASE) else emptyList()) +
+                    listOf(MUSIC_BASE)
+            else ->
+                listOf(MUSIC_BASE) +
+                    (if (allowProxy) listOf(PROXY_BASE) else emptyList()) +
+                    listOf(FALLBACK_BASE)
         }
         var lastError: Exception? = null
         var errorResponse: JsonObject? = null
@@ -1418,6 +1460,7 @@ object Innertube {
                 val response = request(base)
                 if (response["error"] == null && !isEmptyContentResponse(endpoint, response)) {
                     preferFallbackHost = base == FALLBACK_BASE
+                    if (allowProxy) preferProxy = base == PROXY_BASE
                     return response
                 }
                 // A region-blocked host does not always error: it can answer
@@ -1438,7 +1481,7 @@ object Innertube {
         // one (callers already know how to read an `error` object), else the
         // transport failure.
         errorResponse?.let { return it }
-        throw lastError ?: IOException("Innertube $endpoint failed on both hosts")
+        throw lastError ?: IOException("Innertube $endpoint failed on all routes")
     }
 
     /**
@@ -1447,15 +1490,28 @@ object Innertube {
      * this way; writes and account calls legitimately answer near-empty.
      */
     private fun isEmptyContentResponse(endpoint: String, response: JsonObject): Boolean {
+        if (endpoint == "music/get_search_suggestions") {
+            return response["contents"] == null
+        }
         if (!endpoint.startsWith("browse") && !endpoint.startsWith("search") &&
             !endpoint.startsWith("next")
         ) {
             return false
         }
-        return response["contents"] == null &&
+        if (response["contents"] == null &&
             response["continuationContents"] == null &&
             response["onResponseReceivedEndpoints"] == null &&
             response["onResponseReceivedActions"] == null
+        ) {
+            return true
+        }
+        // The measured region-block shape is HTTP 200 with contents present
+        // but no shelf/item renderer anywhere inside — that must fall
+        // through to the next route too, or the proxy is never tried.
+        // Lyrics pages (browseMobile) are legitimately shelf-less; they
+        // simply pay the extra routes and still return their answer.
+        return (endpoint.startsWith("browse") || endpoint.startsWith("search")) &&
+            !hasShelfContent(response)
     }
 
     private suspend fun postMusic(
@@ -1478,13 +1534,31 @@ object Innertube {
         // likes, playlists, account menus and all their continuations pass
         // through it. Waiting here makes restoration process-wide rather than
         // a special case implemented by whichever screen happened to open.
-        if (cookie != null) ensureSessionScope()
+        // Capture the cookie once: a sign-in landing mid-request must not
+        // turn an anonymous proxy call into a cookie-bearing one.
+        val sessionCookie = cookie
+        if (sessionCookie != null) ensureSessionScope()
         val session = scope
         val clientVersion = clientVersionOverride ?: webRemixVersion
-        val response = postWithHostFallback(endpoint) { base ->
+        // Public content endpoints may fall back to the proxy even signed
+        // in — the cookie is stripped on that route below, so the account
+        // never transits it; the answer is simply unpersonalised. Writes,
+        // account calls and playback tracking need the cookie and stay
+        // direct-only.
+        val publicEndpoint = endpoint == "browse" || endpoint == "search" ||
+            endpoint == "next" || endpoint == "get_transcript" ||
+            endpoint == "music/get_search_suggestions"
+        val response = postWithHostFallback(
+            endpoint,
+            allowProxy = sessionCookie == null || publicEndpoint,
+        ) { base ->
             withRetry {
-                client.post("$base/$endpoint") {
+                client.post(if (base == PROXY_BASE) PROXY_URL else "$base/$endpoint") {
                 contentType(ContentType.Application.Json)
+                if (base == PROXY_BASE) {
+                    parameter("path", "youtubei/v1/$endpoint")
+                    header("X-BeatBliss", "1")
+                }
                 parameter("key", WEB_REMIX_API_KEY)
                 parameter("prettyPrint", "false")
                 parameter("hl", hl)
@@ -1500,7 +1574,8 @@ object Innertube {
                 header("X-YouTube-Client-Name", clientId)
                 header("X-YouTube-Client-Version", clientVersion)
                 visitorData?.let { header("X-Goog-Visitor-Id", it) }
-                cookie?.let { c ->
+                // Never send the session cookie through the proxy.
+                if (base != PROXY_BASE) sessionCookie?.let { c ->
                     header("Cookie", c)
                     // Which account in the jar, and which brand channel of it.
                     // Both were fixed at "the first one" before — see
@@ -1526,7 +1601,9 @@ object Innertube {
                                 // `onBehalfOfUser` it cannot tie to the cookie
                                 // with 401, so a guess here would take the
                                 // whole app down rather than just history.
-                                dataSyncIdFor(session)?.let { put("onBehalfOfUser", it) }
+                                if (base != PROXY_BASE) {
+                                    dataSyncIdFor(session)?.let { put("onBehalfOfUser", it) }
+                                }
                             }
                             putJsonObject("request") { put("useSsl", true) }
                         }
@@ -1564,10 +1641,14 @@ object Innertube {
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         logWireLocale()
-        val response = postWithHostFallback(endpoint) { base ->
+        val response = postWithHostFallback(endpoint, allowProxy = true) { base ->
             withRetry {
-                client.post("$base/$endpoint") {
+                client.post(if (base == PROXY_BASE) PROXY_URL else "$base/$endpoint") {
                 contentType(ContentType.Application.Json)
+                if (base == PROXY_BASE) {
+                    parameter("path", "youtubei/v1/$endpoint")
+                    header("X-BeatBliss", "1")
+                }
                 parameter("key", WEB_REMIX_API_KEY)
                 parameter("prettyPrint", "false")
                 header("User-Agent", userAgent)
