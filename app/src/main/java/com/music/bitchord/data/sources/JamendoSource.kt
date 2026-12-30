@@ -109,7 +109,7 @@ class JamendoSource(
             // original stays thin, so the rate is the tier asked for
             // rather than a measurement — see [StreamFormat.kbpsInferred].
             format = StreamFormat(codec = "mp3", kbps = 320, kbpsInferred = true),
-            durationSec = track.duration.takeIf { it > 0 },
+            durationSec = track?.duration?.takeIf { it > 0 },
         )
     }
 }
