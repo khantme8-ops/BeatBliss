@@ -72,6 +72,8 @@ import com.music.bitchord.data.model.UserPlaylist
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.settings.SearchHistory
+import com.music.bitchord.data.settings.HomeFeedProfile
+import com.music.bitchord.data.HomeRanker
 import com.music.bitchord.download.Downloads
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
@@ -2122,19 +2124,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Appends [shelves] to Home, minus repeats; returns how many landed. */
     private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false): Int {
         val existing = (_home.value as? UiState.Success)?.data.orEmpty()
+        val profile = HomeFeedProfile.profile()
         if (prepend) {
             // YouTube's core home can also contain a stale "Recently played"
             // shelf. The dedicated history endpoint wins and replaces it.
             val replacing = shelves.map { it.title.lowercase(Locale.ROOT) }.toSet()
             homeSeenTitles.addAll(replacing)
-            _home.value = UiState.Success(shelves + existing.filterNot {
+            _home.value = UiState.Success(shelves + HomeRanker.rank(existing.filterNot {
                 it.title.lowercase(Locale.ROOT) in replacing
-            })
+            }, profile))
             return shelves.size
         }
         val added = shelves.withoutRepeatsOf(existing)
             .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-        if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+        if (added.isNotEmpty()) {
+            // While the first page is still landing, rank the whole feed so
+            // charts/hits (a supplement) can rise to the top; later pages
+            // only rank their own batch, so what is on screen never jumps.
+            _home.value = UiState.Success(
+                if (_homePendingShelves.value > 0) {
+                    HomeRanker.rank(existing + added, profile)
+                } else {
+                    existing + HomeRanker.rank(added, profile)
+                },
+            )
+        }
         return added.size
     }
 
@@ -2162,7 +2176,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             resetHomeCategoryTail()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-            if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
+            if (shelves.isNotEmpty()) {
+                _home.value = UiState.Success(HomeRanker.rank(shelves, HomeFeedProfile.profile()))
+            }
         }
         recent?.await()?.onSuccess { shelf ->
             if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
@@ -2529,7 +2545,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a suggestion, result row, or typeahead card so the recents list shows
      * real artwork and metadata instead of raw text.
      */
-    fun recordEntity(entity: SearchHistoryEntity) = SearchHistory.record(entity)
+    fun recordEntity(entity: SearchHistoryEntity) {
+        SearchHistory.record(entity)
+        if (!entity.id.startsWith("q:")) {
+            HomeFeedProfile.recordClick(
+                query = _query.value,
+                title = entity.title,
+                artist = entity.subtitle.substringBefore('·').trim(),
+            )
+        }
+    }
 
     /**
      * Records a track entity from a search hit.
@@ -2608,6 +2633,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a blank placeholder.
      */
     fun searchFor(term: String) {
+        HomeFeedProfile.recordQuery(term)
         _query.value = term
         searchSubmitted = true
         _suggestions.value = emptyList()
@@ -2621,7 +2647,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeSearch(id: String) = SearchHistory.remove(id)
 
-    fun clearSearchHistory() = SearchHistory.clear()
+    fun clearSearchHistory() {
+        SearchHistory.clear()
+        HomeFeedProfile.clear()
+    }
 
     fun onQueryChange(newValue: String) {
         _query.value = newValue
@@ -2656,6 +2685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun submitSearch() {
         val q = _query.value.trim()
         if (q.isEmpty() || _searchSource.value == SearchSource.LIBRARY) return
+        HomeFeedProfile.recordQuery(q)
         searchSubmitted = true
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
