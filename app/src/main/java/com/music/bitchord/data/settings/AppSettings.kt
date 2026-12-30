@@ -149,30 +149,6 @@ enum class ThemeMode(val label: String) {
 enum class AppFont { DEFAULT, LEGACY, MYANMAR, INTER }
 
 /**
- * Whole-app background colour, picked in Settings > Appearance.
- *
- * [DEFAULT] keeps the plain light/dark background the app has always had, so
- * existing installs see no change. The five greens are the middle shades of
- * the user's fern palette (near-black and near-white ends left out), plus
- * [ICE_BLUE], a soft radial blue gradient (deep blue centre fading to
- * near-white edges; [argb] is only its representative mid shade, for the
- * label — the gradient itself is drawn by the theme). [argb] is otherwise
- * the exact background; [darkBackground] says whether content on it is
- * light — the
- * two deep greens take white text, the lighter shades take black, by
- * measured contrast (white on #57A02B is only 3.25:1, black 6.47:1).
- */
-enum class BackgroundTheme(val argb: Long?, val darkBackground: Boolean?) {
-    DEFAULT(null, null),
-    FERN_1(0xFF234512, true),
-    FERN_2(0xFF3B6E1D, true),
-    FERN_3(0xFF57A02B, false),
-    FERN_4(0xFF86C65C, false),
-    FERN_5(0xFFBCE29F, false),
-    ICE_BLUE(0xFF77A3E2, false),
-}
-
-/**
  * Which of the equaliser's two tabs is driving the sound.
  *
  * One at a time rather than both at once: they are two ways of describing the
@@ -506,7 +482,6 @@ object AppSettings {
 
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
-    val backgroundTheme = MutableStateFlow(BackgroundTheme.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
@@ -1228,9 +1203,6 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
-        backgroundTheme.value = runCatching {
-            BackgroundTheme.valueOf(prefs.getString(KEY_BACKGROUND_THEME, null) ?: BackgroundTheme.DEFAULT.name)
-        }.getOrDefault(BackgroundTheme.DEFAULT)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -1741,11 +1713,6 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
-    }
-
-    fun setBackgroundTheme(value: BackgroundTheme) {
-        backgroundTheme.value = value
-        prefs.edit().putString(KEY_BACKGROUND_THEME, value.name).apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2755,7 +2722,6 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
-    private const val KEY_BACKGROUND_THEME = "background_theme"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"

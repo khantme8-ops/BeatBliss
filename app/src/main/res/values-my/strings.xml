@@ -360,8 +360,6 @@
     <string name="show_listen_together_button">Listen Together ခလုတ် ပြရန်</string>
     <string name="show_listen_together_button_subtitle">ပိတ်ထားလျှင် ပလေယာတွင် သီချင်းစာသားနှင့် ဖွင့်မည့်စာရင်းကြား အသံအထွက် ခလုတ်သာ ပြမည်</string>
     <string name="theme">အပြင်အဆင်</string>
-    <string name="background_theme">နောက်ခံအရောင်</string>
-    <string name="background_theme_default">မူလ</string>
     <string name="font">ဖောင့်</string>
     <string name="font_default">မူလ</string>
     <string name="font_legacy">ယခင်ပုံစံ</string>

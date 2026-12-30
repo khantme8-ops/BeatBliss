@@ -145,6 +145,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val homeSeenTitles = mutableSetOf<String>()
 
     /**
+     * The category tail behind Home's own feed: YouTube Music's mood/genre
+     * categories (the same server-defined list Explore shows), interleaved so
+     * moods and genres alternate, fetched a few at a time by [loadMoreHome]
+     * and appended as shelves named for their category. Null until the list
+     * itself has been asked for; [homeCategoryIndex] is how far into it the
+     * tail has worked. Declared ahead of [init] with the rest of Home's state.
+     */
+    private var homeCategoryQueue: List<MoodGenre>? = null
+    private var homeCategoryIndex = 0
+    private var homeCategoryExhausted = false
+
+    /**
+     * Whether the next [loadMoreHome] spends itself on a category batch
+     * rather than a continuation page. The two sources alternate, so category
+     * sections appear while scrolling instead of only once YouTube's own
+     * paging runs dry — and whichever source is left carries on alone.
+     */
+    private var homeCategoriesNext = false
+
+    /**
+     * Bumped whenever the feed is replaced under a tail fetch in flight (a
+     * reload, a pull to refresh), so that fetch drops its shelves instead of
+     * appending the old feed's tail to the new one.
+     */
+    private var homeTailGeneration = 0L
+
+    /**
+     * Earliest time [loadMoreHome] may retry after a call that added nothing
+     * and made no progress (both sources failing, say). Home re-asks the
+     * moment loading settles while its tail is on screen, so without this a
+     * failing tail would spin requests at the bottom of the feed.
+     */
+    private var homeTailRetryAfterMs = 0L
+
+    /**
      * YouTube Music's chips across the top of Home (Energize, Workout,
      * Relax…), from the unfiltered feed. Declared ahead of [init] with the
      * rest of Home's state, which [loadHome] reaches synchronously.
@@ -1906,6 +1941,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _home.value = UiState.Loading
         homeContinuation = null
         homeSeenTitles.clear()
+        resetHomeCategoryTail()
         // A new listener, or a retry: start from the whole feed again.
         clearHomeChip()
         _homeLoadingMore.value = false
@@ -2083,7 +2119,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
-    private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
+    /** Appends [shelves] to Home, minus repeats; returns how many landed. */
+    private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false): Int {
         val existing = (_home.value as? UiState.Success)?.data.orEmpty()
         if (prepend) {
             // YouTube's core home can also contain a stale "Recently played"
@@ -2093,11 +2130,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _home.value = UiState.Success(shelves + existing.filterNot {
                 it.title.lowercase(Locale.ROOT) in replacing
             })
-            return
+            return shelves.size
         }
         val added = shelves.withoutRepeatsOf(existing)
             .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
         if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+        return added.size
+    }
+
+    /** Forgets the category tail, so a fresh feed scrolls into it from the top. */
+    private fun resetHomeCategoryTail() {
+        homeCategoryQueue = null
+        homeCategoryIndex = 0
+        homeCategoryExhausted = false
+        homeCategoriesNext = false
+        homeTailGeneration++
+        homeTailRetryAfterMs = 0L
     }
 
     /** Refreshes the core feed without blanking the current Play page first. */
@@ -2111,6 +2159,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             homeContinuation = feed.continuation
             if (feed.chips.isNotEmpty()) _homeChips.value = feed.chips
             homeSeenTitles.clear()
+            resetHomeCategoryTail()
             val shelves = feed.shelves.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
@@ -2122,30 +2171,183 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Called as the Home list nears its end. A no-op while a page is already
-     * in flight, once the feed is exhausted, or before the first page has
-     * loaded — [homeContinuation] covers all three by construction.
+     * in flight or before the first page has loaded.
+     *
+     * Two sources keep the feed going, alternating so both are seen while
+     * scrolling: YouTube's own continuation paging, and the mood/genre
+     * category tail ([loadHomeCategoryBatch]). Signed out, or where Music
+     * has not launched, the continuation is empty from the start and the
+     * categories carry the scroll on their own; signed in, they interleave
+     * with the personalised pages and continue past the last one. A source
+     * that adds nothing hands over to the other in the same call, so an
+     * empty page never dead-ends the list.
      */
     fun loadMoreHome() {
-        val token = homeContinuation ?: return
         if (_homeLoadingMore.value) return
+        if (_home.value !is UiState.Success) return
+        if (homeContinuation == null && homeCategoryExhausted) return
+        if (System.currentTimeMillis() < homeTailRetryAfterMs) return
         val identity = listenerKey()
+        val generation = homeLoadGeneration.get()
+        val tailGeneration = homeTailGeneration
         _homeLoadingMore.value = true
         viewModelScope.launch {
-            YtMusicRepository.moreHome(token).onSuccess { feed ->
-                if (identity == listenerKey()) {
-                    val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
-                        .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-                    // A page with nothing new signals the feed has looped back on
-                    // itself rather than run dry with a token still attached —
-                    // treat it the same as exhausted so scrolling can't spin here.
-                    homeContinuation = feed.continuation.takeIf { added.isNotEmpty() }
-                    if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
+            try {
+                val categoriesFirst = homeCategoriesNext && !homeCategoryExhausted
+                val sources = if (categoriesFirst) {
+                    listOf(true, false)
+                } else {
+                    listOf(false, true)
                 }
+                val indexBefore = homeCategoryIndex
+                val tokenBefore = homeContinuation
+                val exhaustedBefore = homeCategoryExhausted
+                var addedAny = false
+                for (categories in sources) {
+                    if (!isCurrentHomeTail(identity, generation, tailGeneration)) break
+                    val added = if (categories) {
+                        loadHomeCategoryBatch(identity, generation, tailGeneration)
+                    } else {
+                        loadHomeContinuationPage(identity, generation, tailGeneration)
+                    }
+                    if (added > 0) {
+                        addedAny = true
+                        // The other source goes next, while it still has
+                        // anything to give.
+                        homeCategoriesNext = !categories
+                        break
+                    }
+                }
+                // Nothing landed and neither source moved (a category batch
+                // consumed, a token spent): back off instead of letting
+                // Home's re-ask spin on a failing tail. The next deliberate
+                // scroll to the end, after the pause, retries.
+                val progressed = homeCategoryIndex != indexBefore ||
+                    homeContinuation != tokenBefore ||
+                    homeCategoryExhausted != exhaustedBefore
+                if (!addedAny && !progressed &&
+                    isCurrentHomeTail(identity, generation, tailGeneration)
+                ) {
+                    homeTailRetryAfterMs =
+                        System.currentTimeMillis() + HOME_TAIL_RETRY_PAUSE_MS
+                }
+            } finally {
+                if (identity == listenerKey()) _homeLoadingMore.value = false
             }
-            if (identity == listenerKey()) _homeLoadingMore.value = false
         }
     }
+
+    /** Whether a tail fetch still belongs to the feed on screen. */
+    private fun isCurrentHomeTail(identity: String?, generation: Long, tailGeneration: Long) =
+        isCurrentHomeLoad(identity, generation) && tailGeneration == homeTailGeneration
+
+    /** One continuation page of YouTube's own feed; returns shelves added. */
+    private suspend fun loadHomeContinuationPage(
+        identity: String?,
+        generation: Long,
+        tailGeneration: Long,
+    ): Int {
+        val token = homeContinuation ?: return 0
+        var added = 0
+        YtMusicRepository.moreHome(token).onSuccess { feed ->
+            if (isCurrentHomeTail(identity, generation, tailGeneration)) {
+                added = publishHomeShelves(feed.shelves)
+                // A page with nothing new signals the feed has looped back on
+                // itself rather than run dry with a token still attached —
+                // treat it the same as exhausted so scrolling can't spin here.
+                homeContinuation = feed.continuation.takeIf { added > 0 }
+            }
+        }
+        return added
+    }
+
+    /**
+     * The next few mood/genre categories as Home shelves; returns shelves
+     * added. Each category's own playlist shelves (the ones Explore opens)
+     * are renamed for the category — "Chill", "Rock", "Workout" — so the
+     * section says what it is, and its cards keep their real browse ids, so
+     * tapping one opens the existing playlist/album/artist page. Batches
+     * that land empty (a category with nothing, or shelves already shown)
+     * are skipped within the call, bounded, rather than ending the scroll.
+     */
+    private suspend fun loadHomeCategoryBatch(
+        identity: String?,
+        generation: Long,
+        tailGeneration: Long,
+    ): Int {
+        if (homeCategoryExhausted) return 0
+        val queue = homeCategoryQueue ?: run {
+            val sections = YtMusicRepository.moodAndGenres().getOrNull() ?: return 0
+            if (!isCurrentHomeTail(identity, generation, tailGeneration)) return 0
+            interleaveHomeCategories(sections).also { homeCategoryQueue = it }
+        }
+        if (queue.isEmpty()) {
+            homeCategoryExhausted = true
+            return 0
+        }
+        var added = 0
+        var attempts = 0
+        while (added == 0 && homeCategoryIndex < queue.size &&
+            attempts < HOME_CATEGORY_BATCH_ATTEMPTS
+        ) {
+            attempts++
+            val batch = queue.drop(homeCategoryIndex).take(HOME_CATEGORIES_PER_BATCH)
+            // Consumed whatever comes back, so a failing category is not
+            // retried on every scroll to the end.
+            homeCategoryIndex += batch.size
+            val shelves = coroutineScope {
+                batch.map { category ->
+                    async {
+                        YtMusicRepository.moodGenreShelves(category.browseId, category.params)
+                            .getOrNull()
+                            ?.let { categoryHomeShelves(category, it) }
+                            .orEmpty()
+                    }
+                }.map { it.await() }
+            }.flatten()
+            if (!isCurrentHomeTail(identity, generation, tailGeneration)) return 0
+            added = publishHomeShelves(shelves)
+        }
+        if (homeCategoryIndex >= queue.size) homeCategoryExhausted = true
+        return added
+    }
+
+    /**
+     * Explore's sections woven into one queue — a mood, a genre, a mood —
+     * rather than every mood first and the genres an hour of scrolling later.
+     */
+    private fun interleaveHomeCategories(sections: List<MoodGenreSection>): List<MoodGenre> {
+        val out = mutableListOf<MoodGenre>()
+        var index = 0
+        while (sections.any { index < it.items.size }) {
+            sections.forEach { section ->
+                section.items.getOrNull(index)?.let(out::add)
+            }
+            index++
+        }
+        return out.distinctBy { it.browseId to it.params }
+    }
+
+    /**
+     * One category's shelves under the category's name: the first shelf is
+     * the category itself, a second keeps its own heading after it
+     * ("Chill — Playlists"). At most two, so one category can't take over
+     * the feed; empty shelves never reach Home.
+     */
+    private fun categoryHomeShelves(category: MoodGenre, shelves: List<HomeShelf>): List<HomeShelf> =
+        shelves.filter { it.items.isNotEmpty() }.take(2).mapIndexed { index, shelf ->
+            val ownTitle = shelf.title.trim().takeIf {
+                it.isNotBlank() && !it.equals(category.title, ignoreCase = true)
+            }
+            shelf.copy(
+                title = when {
+                    index == 0 -> category.title
+                    ownTitle != null -> "${category.title} — $ownTitle"
+                    else -> category.title
+                },
+                subtitle = if (index == 0) ownTitle ?: shelf.subtitle else shelf.subtitle,
+            )
+        }
 
     /**
      * Narrows Home to [chip], or back to the whole feed for null. Picking the
@@ -2890,6 +3092,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** Mood/genre categories fetched per Home tail batch, in parallel. */
+        private const val HOME_CATEGORIES_PER_BATCH = 3
+
+        /** Empty category batches skipped inside one [loadMoreHome] before giving up for now. */
+        private const val HOME_CATEGORY_BATCH_ATTEMPTS = 3
+
+        /** Pause before a Home tail that added nothing may be asked again. */
+        private const val HOME_TAIL_RETRY_PAUSE_MS = 30_000L
+
         /** The most of a playlist the Santa cap reads to find where it got to and queue round to the start. */
         private const val CHRISTMAS_MAX_TRACKS = 2_000
 

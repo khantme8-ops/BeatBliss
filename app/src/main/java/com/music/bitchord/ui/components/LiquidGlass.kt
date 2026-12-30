@@ -118,9 +118,8 @@ internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 /**
  * Whether glass should take its light treatment (pale tint, dark glyphs).
  *
- * Read off the content colour rather than the surface: the plain themes agree
- * either way, but a mid-green background theme has a surface too dark to call
- * light while its text is black — white glyphs on that glass would wash out.
+ * Read off the content colour: black text means the light treatment, white
+ * text the dark one, matching the plain light/dark themes.
  */
 @Composable
 internal fun isLightGlassTheme(): Boolean =

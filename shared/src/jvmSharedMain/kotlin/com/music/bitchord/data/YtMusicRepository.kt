@@ -117,6 +117,11 @@ object YtMusicRepository {
     val HOME_SUPPLEMENT_BROWSE_IDS = listOf(
         "FEmusic_new_releases",
         "FEmusic_explore",
+        // Charts (top songs / albums / artists) is a public page like the two
+        // above, so it joins them as a first-page supplement; the mood/genre
+        // category tail that keeps Home scrolling lives in the ViewModel,
+        // fetched a few categories at a time as the list nears its end.
+        "FEmusic_charts",
     )
 
     /**

@@ -360,8 +360,6 @@
     <string name="show_listen_together_button">Show Listen Together button</string>
     <string name="show_listen_together_button_subtitle">Off, the player shows only the audio output button between lyrics and the queue</string>
     <string name="theme">Theme</string>
-    <string name="background_theme">Background</string>
-    <string name="background_theme_default">Default</string>
     <string name="font">Font</string>
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>
