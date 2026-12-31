@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.Http
+import com.music.bitchord.data.InstallTracker
 import com.music.bitchord.data.YouTubeThumbnailFallback
 import com.music.bitchord.data.lyrics.LyricsTranslation
 import androidx.appcompat.app.AppCompatDelegate
@@ -69,6 +70,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // Anonymous install statistics, once per version; see InstallTracker.
+        InstallTracker.ping(this)
         // The alternate-icon picker is gone and its aliases with it. An install
         // that had picked one has LauncherDefault disabled in PackageManager,
         // which would leave it with no home-screen entry after updating;

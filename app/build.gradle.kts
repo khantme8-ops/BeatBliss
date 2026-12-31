@@ -37,6 +37,35 @@ val lastfmSecret: String = (
     ).trim()
 
 /*
+ * Key for the developer's anonymous install-statistics endpoint (see
+ * InstallTracker). Never committed in plaintext: CI decrypts
+ * ci/tracking-key.enc.b64 with the existing BEATBLISS_KEYSTORE_PASSWORD
+ * secret (same scheme as the signing keystore), or TRACKING_APP_KEY can be
+ * supplied directly. A build without it simply skips the statistics ping.
+ */
+val trackingAppKey: String = run {
+    val direct = (
+        localProps.getProperty("TRACKING_APP_KEY")
+            ?: System.getenv("TRACKING_APP_KEY")
+            ?: ""
+        ).trim()
+    if (direct.isNotEmpty()) return@run direct
+    if (System.getenv("BEATBLISS_KEYSTORE_PASSWORD").isNullOrEmpty()) return@run ""
+    val encFile = rootProject.file("ci/tracking-key.enc.b64")
+    if (!encFile.exists()) return@run ""
+    runCatching {
+        val proc = ProcessBuilder(
+            "bash", "-c",
+            "base64 -d ci/tracking-key.enc.b64 | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BEATBLISS_KEYSTORE_PASSWORD",
+        ).directory(rootProject.projectDir)
+            .redirectErrorStream(false)
+            .start()
+        val out = proc.inputStream.readBytes().toString(Charsets.UTF_8).trim()
+        if (proc.waitFor() == 0) out else ""
+    }.getOrDefault("")
+}
+
+/*
  * Where Listen Together's party server lives. Not a credential — it is a public
  * URL, and every device in a party has to be pointed at the same one — but it is
  * deployment-specific rather than a property of the source, which is what puts
@@ -111,6 +140,11 @@ android {
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BeatBliss-\"")
+        buildConfigField(
+            "String",
+            "TRACKING_APP_KEY",
+            "\"${trackingAppKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
     }
 
     splits {
