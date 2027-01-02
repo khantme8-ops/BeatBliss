@@ -108,7 +108,7 @@
     <string name="dolby_atmos_open_failed">Dolby-Atmos-Einstellungen konnten nicht geöffnet werden</string>
     <string name="update_available">Update verfügbar: v%1$s</string>
     <string name="software_update">Softwareupdate</string>
-    <string name="update_available_body">BeatBliss %1$s steht zum Download bereit.</string>
+    <string name="update_available_body">BeatBliss steht zum Download bereit.</string>
     <string name="update_downloading_body">BeatBliss %1$s wird heruntergeladen…</string>
     <string name="update_ready_body">BeatBliss %1$s ist bereit zur Installation.</string>
     <string name="update_failed_body">BeatBliss %1$s konnte nicht heruntergeladen werden.</string>
@@ -363,7 +363,7 @@
     <string name="downloads_finished">Downloads · fertig</string>
     <string name="downloading_progress">Wird heruntergeladen · %1$d%%</string>
     <string name="starting">Wird gestartet</string>
-    <string name="saved_to_bitchord_folder">In Music/BitChord gespeichert</string>
+    <string name="saved_to_bitchord_folder">In Music/BeatBliss gespeichert</string>
     <string name="nothing_downloading">Nichts wird heruntergeladen</string>
     <string name="nothing_to_explore">Gerade nichts zu entdecken</string>
     <string name="no_youtube_music_results">Keine Ergebnisse von YouTube Music</string>
@@ -1728,6 +1728,4 @@
     <string name="connect_addon_already">%1$s ist bereits vorhanden</string>
     <string name="connect_addon_failed">%1$s konnte nicht hinzugefügt werden</string>
     <string name="connect_footer">Funktioniert im selben WLAN- oder Ethernet-Netzwerk, über den Hotspot dieses Telefons und per USB-Tethering. Ein gekoppelter PC verbindet sich von selbst wieder, auch nach einem Neustart oder einem Wechsel der IP-Adresse.</string>
-    <string name="connect_download_pc">BeatBliss für PC herunterladen</string>
-    <string name="connect_download_pc_subtitle">Die Desktop-App, kostenlos auf GitHub</string>
 </resources>
