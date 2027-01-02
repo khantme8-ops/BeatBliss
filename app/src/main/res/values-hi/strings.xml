@@ -108,7 +108,7 @@
     <string name="dolby_atmos_open_failed">Dolby Atmos सेटिंग्स नहीं खोली जा सकीं</string>
     <string name="update_available">अपडेट उपलब्ध है: v%1$s</string>
     <string name="software_update">सॉफ़्टवेयर अपडेट</string>
-    <string name="update_available_body">BeatBliss %1$s डाउनलोड के लिए उपलब्ध है।</string>
+    <string name="update_available_body">BeatBliss डाउनलोड के लिए उपलब्ध है।</string>
     <string name="update_downloading_body">BeatBliss %1$s डाउनलोड हो रहा है…</string>
     <string name="update_ready_body">BeatBliss %1$s इंस्टॉल के लिए तैयार है।</string>
     <string name="update_failed_body">BeatBliss %1$s डाउनलोड नहीं हो सका।</string>
@@ -363,7 +363,7 @@
     <string name="downloads_finished">डाउनलोड · पूरे हुए</string>
     <string name="downloading_progress">डाउनलोड हो रहा है · %1$d%%</string>
     <string name="starting">शुरू हो रहा है</string>
-    <string name="saved_to_bitchord_folder">Music/BitChord में सेव किया गया</string>
+    <string name="saved_to_bitchord_folder">Music/BeatBliss में सेव किया गया</string>
     <string name="nothing_downloading">कुछ भी डाउनलोड नहीं हो रहा</string>
     <string name="nothing_to_explore">अभी एक्सप्लोर करने के लिए कुछ नहीं है</string>
     <string name="no_youtube_music_results">YouTube Music से कोई नतीजे नहीं मिले</string>
@@ -1728,6 +1728,4 @@
     <string name="connect_addon_already">%1$s पहले से यहाँ है</string>
     <string name="connect_addon_failed">%1$s नहीं जोड़ा जा सका</string>
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
-    <string name="connect_download_pc">PC के लिए BeatBliss डाउनलोड करें</string>
-    <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर मुफ़्त</string>
 </resources>
