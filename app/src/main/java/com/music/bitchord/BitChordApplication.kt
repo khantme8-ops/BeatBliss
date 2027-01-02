@@ -50,6 +50,7 @@ import com.music.bitchord.download.PlaylistSync
 import androidx.work.Configuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 
@@ -70,8 +71,19 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
-        // Anonymous install statistics, once per version; see InstallTracker.
-        InstallTracker.ping(this)
+        // Non-essential startup work waits until the intro has finished
+        // (1.3s on screen, then its fade), so none of it competes with the
+        // intro's first frames: the anonymous install ping and last-seen
+        // heartbeat, the presence observer, the periodic update check's
+        // arming and the queued scrobbles' flush. All of it is fire-and-forget and retries or
+        // re-arms on the next launch if the process dies first.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            InstallTracker.ping(this)
+            InstallTracker.heartbeat(this)
+            com.music.bitchord.data.UpdateNotifications.init(this)
+            com.music.bitchord.data.presence.AndroidPresence.install(this)
+            ScrobbleRetry.flushAsync()
+        }, INTRO_DEFER_MS)
         // The alternate-icon picker is gone and its aliases with it. An install
         // that had picked one has LauncherDefault disabled in PackageManager,
         // which would leave it with no home-screen entry after updating;
@@ -142,14 +154,20 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
         val backgroundInit = thread(name = "startup-init") {
-            SourceRegistry.init(this)
-            AndroidStreamHooks.initInnerTubeX(this)
+            // Contained one by one: an uncaught exception on any thread
+            // kills the process, and a half-open store is still better than
+            // no app at all before the first frame.
+            runCatching { SourceRegistry.init(this) }
+                .onFailure { DebugLog.w("BitChord", "SourceRegistry init failed: ${it.message}") }
+            runCatching { AndroidStreamHooks.initInnerTubeX(this) }
+                .onFailure { DebugLog.w("BitChord", "InnerTube init failed: ${it.message}") }
             // Its own directory: canvas clips are looping video, not audio, and
             // belong in a cache AudioCache's own limit and eviction policy were
             // never sized for. See CanvasCache's doc for why this one exists at
             // all — it is the fix for canvas clips re-fetching the same few
             // seconds of video from the network on every loop.
-            CanvasCache.init(this)
+            runCatching { CanvasCache.init(this) }
+                .onFailure { DebugLog.w("BitChord", "CanvasCache init failed: ${it.message}") }
         }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
@@ -208,7 +226,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // including the orphan reclamation, which treats the record as its list
         // of live files — still sees a fully loaded one.
         val recordInit = thread(name = "startup-records") {
-            Downloads.init(this)
+            runCatching { Downloads.init(this) }
+                .onFailure { DebugLog.w("BitChord", "Downloads init failed: ${it.message}") }
         }
         // The device's own listening record. Opened here rather than in
         // PlaybackService because the Replay page reads it from the UI side and
@@ -249,13 +268,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // Before anything could run a scheduled backup: its worker reads the
         // account and the schedule this loads.
         com.music.bitchord.data.backup.DriveBackup.init(this)
-        // The periodic "New Update" check; arms itself only while its
-        // Settings switch is on. See UpdateNotifications.
-        com.music.bitchord.data.UpdateNotifications.init(this)
+        // The periodic "New Update" check is armed in the deferred block at
+        // the top of onCreate; see UpdateNotifications.
         // Initialize LastFM with saved settings if available
         initLastfm()
-        // The public "apps open right now" count; see Presence.
-        com.music.bitchord.data.presence.AndroidPresence.install(this)
+        // The public "apps open right now" count is installed in the
+        // deferred block at the top of onCreate; see Presence.
         backgroundInit.join()
         // Offline packages no record points at are reclaimed away from the
         // startup path: a save interrupted by process death, or a re-download
@@ -265,13 +283,13 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // thread, because deleting files is not something the first frame should
         // wait for, and the age guard means nothing in flight can match.
         CoroutineScope(Dispatchers.IO).launch {
+            delay(INTRO_DEFER_MS)
             Downloads.reclaimOrphanedPackages(this@BitChordApplication)
             Downloads.reclaimOrphanedArtwork(this@BitChordApplication)
         }
-        // Listens queued before the app was killed go out now rather than
-        // waiting for the next play to trigger a flush. Off the joined thread:
-        // a service that is slow to answer must not delay the first frame.
-        ScrobbleRetry.flushAsync()
+        // Listens queued before the app was killed go out from the deferred
+        // block at the top of onCreate rather than waiting for the next play
+        // to trigger a flush.
     }
 
     /**
@@ -294,7 +312,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                     chain.request().newBuilder()
                         .header(
                             "User-Agent",
-                            "BitChord/${BuildConfig.VERSION_NAME} (Android; +https://github.com/TeamBitChord/BitChord)",
+                            "BeatBliss/${BuildConfig.VERSION_NAME} (+https://github.com/Hein-Min-Khant/BeatBliss)",
                         )
                         .build(),
                 )
@@ -385,6 +403,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     }
 
     companion object {
+        /** Past the intro (1.3s) and its fade: when deferred startup work runs. */
+        private const val INTRO_DEFER_MS = 2_000L
+
         lateinit var authStore: AuthStore
             private set
 

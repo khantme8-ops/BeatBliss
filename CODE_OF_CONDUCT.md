@@ -1,7 +1,7 @@
 # Code of Conduct
 
 ## Expected Behavior
-Contributors and maintainers participating in BitChord discussions, issues, and pull requests are expected to:
+Contributors and maintainers participating in BeatBliss discussions, issues, and pull requests are expected to:
 - Communicate constructively and professionally.
 - Treat fellow contributors, maintainers, and users with respect.
 - Focus on technical merits and what is best for the project.
@@ -16,7 +16,7 @@ The following behaviors are unacceptable within the project:
 
 ## Reporting
 If you experience or witness unacceptable behavior, report it privately to the project maintainer:
-- Email: `kushagrasinghx@gmail.com`
+- GitHub: contact the maintainer, [Hein Min Khant (@Hein-Min-Khant)](https://github.com/Hein-Min-Khant), through the [BeatBliss repository](https://github.com/Hein-Min-Khant/BeatBliss)
 
 Reports will be handled privately and with appropriate discretion.
 

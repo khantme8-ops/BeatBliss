@@ -90,7 +90,7 @@ BeatBliss is maintained by [Hein Min Khant](https://github.com/Hein-Min-Khant). 
 
 <a href="https://github.com/Hein-Min-Khant/BeatBliss/releases" target="_blank" rel="noopener noreferrer"><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/supported/android/cozy.svg" alt="Download for Android" height="55"/></a>
 
-Grab the latest APK from the [Releases](https://github.com/Hein-Min-Khant/BeatBliss/releases) page. Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
+Download BeatBliss v1.2.5 directly: [BeatBliss-v1.2.5_arm64-v8a.apk](https://github.com/Hein-Min-Khant/BeatBliss/releases/download/v1.2.5-beatbliss/BeatBliss-v1.2.5_arm64-v8a.apk), or grab another build from the [Releases](https://github.com/Hein-Min-Khant/BeatBliss/releases) page. Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
 
 
 
@@ -108,7 +108,6 @@ We welcome contributions to BeatBliss! Please review our [Contributing Guide](CO
 
 ### Thanks to all contributors ❤
 
-Thanks also to the original BitChord contributors.
 
 </div>
 
