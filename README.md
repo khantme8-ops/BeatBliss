@@ -9,13 +9,13 @@
 
 ### Aesthetic YouTube Music Client
 
-BeatBliss is maintained by [Hein Min Khant](https://github.com/khantme8-ops). Based on BitChord by Kushagra Singh and contributors; all credit for the original app goes to its creators. BeatBliss is free software under the GNU General Public License v3.0; see [LICENSE](LICENSE).
+BeatBliss is maintained by [Hein Min Khant](https://github.com/Hein-Min-Khant). Based on BitChord by Kushagra Singh and contributors; all credit for the original app goes to its creators. BeatBliss is free software under the GNU General Public License v3.0; see [LICENSE](LICENSE).
 
 <br/>
 
-[![Latest release](https://img.shields.io/github/v/release/khantme8-ops/BeatBliss?style=for-the-badge&labelColor=0d1117)](https://github.com/khantme8-ops/BeatBliss/releases)
-[![License](https://img.shields.io/github/license/khantme8-ops/BeatBliss?style=for-the-badge&labelColor=0d1117)](https://github.com/khantme8-ops/BeatBliss/blob/main/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/khantme8-ops/BeatBliss/total?style=for-the-badge&labelColor=0d1117)](https://github.com/khantme8-ops/BeatBliss/releases)
+[![Latest release](https://img.shields.io/github/v/release/Hein-Min-Khant/BeatBliss?style=for-the-badge&labelColor=0d1117)](https://github.com/Hein-Min-Khant/BeatBliss/releases)
+[![License](https://img.shields.io/github/license/Hein-Min-Khant/BeatBliss?style=for-the-badge&labelColor=0d1117)](https://github.com/Hein-Min-Khant/BeatBliss/blob/main/LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/Hein-Min-Khant/BeatBliss/total?style=for-the-badge&labelColor=0d1117)](https://github.com/Hein-Min-Khant/BeatBliss/releases)
 
 <br/>
 
@@ -88,9 +88,9 @@ BeatBliss is maintained by [Hein Min Khant](https://github.com/khantme8-ops). Ba
 
 <h1><a id="download"></a>Download</h1>
 
-<a href="https://github.com/khantme8-ops/BeatBliss/releases" target="_blank" rel="noopener noreferrer"><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/supported/android/cozy.svg" alt="Download for Android" height="55"/></a>
+<a href="https://github.com/Hein-Min-Khant/BeatBliss/releases" target="_blank" rel="noopener noreferrer"><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/supported/android/cozy.svg" alt="Download for Android" height="55"/></a>
 
-Grab the latest APK from the [Releases](https://github.com/khantme8-ops/BeatBliss/releases) page. Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
+Grab the latest APK from the [Releases](https://github.com/Hein-Min-Khant/BeatBliss/releases) page. Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
 
 
 
@@ -120,7 +120,7 @@ Thanks also to the original BitChord contributors.
 
 BeatBliss is free and open source. Connect with the developer:
 
-[Telegram](https://t.me/minkhant2031) · [GitHub](https://github.com/khantme8-ops) · [Facebook](https://www.facebook.com/profile.php?id=61558819525323)
+[Telegram](https://t.me/minkhant2031) · [GitHub](https://github.com/Hein-Min-Khant) · [Facebook](https://www.facebook.com/profile.php?id=61558819525323)
 
 </div>
 

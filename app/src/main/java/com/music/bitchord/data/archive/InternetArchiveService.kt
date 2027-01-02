@@ -133,7 +133,7 @@ object InternetArchiveService {
     private const val TAG = "BitChord"
     private const val BASE = "https://archive.org"
     private const val USER_AGENT =
-        "BeatBliss (Android; +https://khantme8-ops.github.io/BeatBliss/)"
+        "BeatBliss (Android; +https://hein-min-khant.github.io/BeatBliss/)"
 
     /** Long enough for a search-then-play to reuse what search learned, short enough to stay honest. */
     private const val METADATA_CACHE_MS = 5 * 60 * 1000L

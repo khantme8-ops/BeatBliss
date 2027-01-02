@@ -101,7 +101,7 @@ object OpenverseService {
      * rate limit is meant to shape rather than stop.
      */
     private const val USER_AGENT =
-        "BeatBliss/1.1 (open-source music app; +https://khantme8-ops.github.io/BeatBliss/)"
+        "BeatBliss/1.1 (open-source music app; +https://hein-min-khant.github.io/BeatBliss/)"
 
     private val json = Json {
         isLenient = true

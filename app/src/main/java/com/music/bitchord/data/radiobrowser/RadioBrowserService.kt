@@ -112,7 +112,7 @@ object RadioBrowserService {
      * getting past that.
      */
     const val USER_AGENT =
-        "BeatBliss/1.1 (Android music player; +https://khantme8-ops.github.io/BeatBliss/)"
+        "BeatBliss/1.1 (Android music player; +https://hein-min-khant.github.io/BeatBliss/)"
 
     private val MIRRORS = listOf(
         "https://de1.api.radio-browser.info",

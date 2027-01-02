@@ -2178,7 +2178,7 @@ fun SettingsScreen(
             // service later is a single line here.
             val developerLinks = listOf(
                 DeveloperLink(R.drawable.ic_telegram, "Telegram", "@minkhant2031", "https://t.me/minkhant2031", tinted = false),
-                DeveloperLink(R.drawable.ic_github, "GitHub", "khantme8-ops", "https://github.com/khantme8-ops", tinted = true),
+                DeveloperLink(R.drawable.ic_github, "GitHub", "Hein-Min-Khant", "https://github.com/Hein-Min-Khant", tinted = true),
                 DeveloperLink(
                     R.drawable.ic_facebook,
                     "Facebook",

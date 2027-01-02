@@ -83,7 +83,7 @@ object AppUpdateChecker {
      * compares the numeric parts, so the suffix never blocks an update prompt
      * for a higher version.
      */
-    private const val RELEASE_REPO = "khantme8-ops/BeatBliss"
+    private const val RELEASE_REPO = "Hein-Min-Khant/BeatBliss"
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
