@@ -221,7 +221,6 @@ import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.QueueCoordinator
 import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
 import com.music.bitchord.playback.QueueShuffle
-import com.music.bitchord.playback.ChristmasProgress
 import com.music.bitchord.ui.screens.isSpeedDialSource
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.cast.CastController
@@ -311,6 +310,9 @@ import com.music.bitchord.ui.components.QueueActionNotice
 import com.music.bitchord.ui.components.QueueActionNoticeHost
 import com.music.bitchord.ui.components.TopBarAccountButton
 import com.music.bitchord.ui.components.TopBarSettingsButton
+import com.music.bitchord.ui.components.AnnouncementsSheet
+import com.music.bitchord.ui.components.TopBarAnnouncementsButton
+import com.music.bitchord.data.Announcements
 import com.music.bitchord.ui.screens.SegmentedControl
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.sharedui.resources.Res as SharedRes
@@ -752,6 +754,15 @@ private fun BitChordApp(
     var showAppLanguage by remember { mutableStateOf(false) }
     var showTranslationLanguage by remember { mutableStateOf(false) }
     var showAccountSelector by remember { mutableStateOf(false) }
+    var showAnnouncements by remember { mutableStateOf(false) }
+    val announcementsUnread by Announcements.unread.collectAsStateWithLifecycle()
+    // The bell's cached badge at once; the fetch itself waits until the
+    // intro has finished, so it never competes with its first frames.
+    LaunchedEffect(Unit) {
+        Announcements.init(context)
+        delay(2_000)
+        Announcements.refresh(context)
+    }
     var showListenBrainzLogin by remember { mutableStateOf(false) }
     var showLastfmLogin by remember { mutableStateOf(false) }
     var showResonanceLogin by remember { mutableStateOf(false) }
@@ -1918,58 +1929,6 @@ private fun BitChordApp(
             if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
             title,
         )
-    }
-    /**
-     * Home's Santa cap: a Christmas playlist, played as
-     * [MainViewModel.ChristmasPlaylist.shuffle] says.
-     *
-     * In order, it picks up after the last of the playlist's tracks played
-     * (the first, the first time) with shuffle off, and the queue pages in
-     * the rest of the playlist as it plays, as a playlist page's Play does. Shuffled, shuffle goes on before the queue is built, as a release
-     * page's Shuffle does, so the whole queue comes out shuffled, from a
-     * random track.
-     */
-    val playChristmas: () -> Unit = {
-        if (!refusedByHost()) {
-            viewModel.christmasPlaylist { result ->
-                result.fold(
-                    onSuccess = { playlist ->
-                        val label = context.getString(R.string.christmas_playlist)
-                        val queue = playlist.songs.map {
-                            it.copy(
-                                playbackSource = label,
-                                playbackSourceType = PlaybackSourceType.BROWSE,
-                                playbackSourceId = playlist.browseId,
-                            )
-                        }
-                        val source = QueueSource(label, PlaybackSourceType.BROWSE, playlist.browseId)
-                        if (playlist.shuffle) {
-                            QueueShuffle.enableForNextQueue()
-                            playFrom(queue, playlist.start, source)
-                        } else {
-                            QueueShuffle.disableForNextQueue()
-                            // All of a short playlist goes in the player, so the
-                            // tracks queued after its last — the ones already
-                            // heard — can be scrolled to and played again. A
-                            // longer one keeps the usual window.
-                            val whole = playlist.continuation == null &&
-                                queue.size <= ChristmasProgress.FULL_QUEUE_MAX
-                            playFrom(
-                                queue,
-                                playlist.start,
-                                source,
-                                boundedContext = playlist.continuation != null,
-                                continuationToken = playlist.continuation,
-                                fullQueue = whole,
-                            )
-                        }
-                    },
-                    onFailure = {
-                        Toast.makeText(context, context.getString(R.string.couldnt_load_tracks), Toast.LENGTH_SHORT).show()
-                    },
-                )
-            }
-        }
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
@@ -3720,8 +3679,6 @@ private fun BitChordApp(
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
                                     title = stringResource(R.string.listen_now),
-                                    signedIn = signedIn,
-                                    onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                     onItemClick = { item, shelfTitle ->
                                         val song = shelfSong(item)
                                         // Hoisted because ShelfItem lives in :shared, and
@@ -3772,7 +3729,6 @@ private fun BitChordApp(
                                     artworkMotion = artworkMotion,
                                     replayYear = replayYearBadge,
                                     homeLayout = homeLayout,
-                                    onSantaCapTap = playChristmas,
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
@@ -4490,6 +4446,12 @@ private fun BitChordApp(
                                 // the photo is Settings' own way in; the photo
                                 // itself only opens the Google account sheet.
                                 if (!isReleaseDetail) {
+                                    if (route == null && detail == null && selectedTab == TAB_HOME) {
+                                        TopBarAnnouncementsButton(
+                                            unread = announcementsUnread,
+                                            onClick = { showAnnouncements = true },
+                                        )
+                                    }
                                     TopBarSettingsButton(
                                         onClick = { navigator.push(AppRoute.Settings) },
                                     )
@@ -6056,6 +6018,10 @@ private fun BitChordApp(
                 },
                 onDismiss = { folderMenuOpen = false },
             )
+        }
+
+        if (showAnnouncements) {
+            AnnouncementsSheet(onDismiss = { showAnnouncements = false })
         }
 
         if (showAccountSelector) {
