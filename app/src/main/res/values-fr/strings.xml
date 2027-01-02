@@ -109,7 +109,7 @@
     <string name="dolby_atmos_open_failed">Impossible d\'ouvrir les paramètres Dolby Atmos</string>
     <string name="update_available">Mise à jour disponible : v%1$s</string>
     <string name="software_update">Mise à jour logicielle</string>
-    <string name="update_available_body">BeatBliss %1$s est disponible au téléchargement.</string>
+    <string name="update_available_body">BeatBliss est disponible au téléchargement.</string>
     <string name="update_downloading_body">Téléchargement de BeatBliss %1$s…</string>
     <string name="update_ready_body">BeatBliss %1$s est prêt à être installé.</string>
     <string name="update_failed_body">Impossible de télécharger BeatBliss %1$s.</string>
@@ -1734,6 +1734,4 @@
     <string name="connect_addon_already">%1$s est déjà présente</string>
     <string name="connect_addon_failed">Impossible d’ajouter %1$s</string>
     <string name="connect_footer">Fonctionne sur le même réseau Wi-Fi ou Ethernet, sur le point d’accès de ce téléphone et en partage de connexion USB. Un PC associé se reconnecte tout seul, même après un redémarrage ou un changement d’adresse IP.</string>
-    <string name="connect_download_pc">Télécharger BeatBliss pour PC</string>
-    <string name="connect_download_pc_subtitle">L’app de bureau, gratuite sur GitHub</string>
 </resources>

@@ -110,7 +110,7 @@
     <string name="dolby_atmos_open_failed">לא ניתן לפתוח את הגדרות Dolby Atmos</string>
     <string name="update_available">עדכון זמין: גרסה %1$s</string>
     <string name="software_update">עדכון תוכנה</string>
-    <string name="update_available_body">BeatBliss %1$s זמין להורדה.</string>
+    <string name="update_available_body">BeatBliss זמין להורדה.</string>
     <string name="update_downloading_body">מוריד את BeatBliss %1$s…</string>
     <string name="update_ready_body">BeatBliss %1$s מוכן להתקנה.</string>
     <string name="update_failed_body">לא ניתן היה להוריד את BeatBliss %1$s.</string>
@@ -364,7 +364,7 @@
     <string name="downloads_finished">הורדות · הסתיימו</string>
     <string name="downloading_progress">מוריד · %1$d%%</string>
     <string name="starting">מתחיל</string>
-    <string name="saved_to_bitchord_folder">נשמר ב-Music/BitChord</string>
+    <string name="saved_to_bitchord_folder">נשמר ב-Music/BeatBliss</string>
     <string name="nothing_downloading">שום דבר לא יורד</string>
     <string name="nothing_to_explore">אין מה לחקור כרגע</string>
     <string name="no_youtube_music_results">אין תוצאות מ-YouTube Music</string>
@@ -1738,6 +1738,4 @@
     <string name="connect_addon_already">%1$s כבר נמצא כאן</string>
     <string name="connect_addon_failed">לא ניתן להוסיף את %1$s</string>
     <string name="connect_footer">פועל באותה רשת Wi-Fi או Ethernet, בנקודה החמה של הטלפון ובשיתוף אינטרנט דרך USB. מחשב משויך מתחבר מחדש בעצמו, גם אחרי הפעלה מחדש או שינוי כתובת IP.</string>
-    <string name="connect_download_pc">הורדת BeatBliss למחשב</string>
-    <string name="connect_download_pc_subtitle">אפליקציית המחשב, בחינם ב-GitHub</string>
 </resources>
