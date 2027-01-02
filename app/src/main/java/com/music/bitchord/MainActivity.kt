@@ -466,6 +466,7 @@ class MainActivity : AppCompatActivity() {
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         UpdateDeepLink.consume(intent)
+        com.music.bitchord.data.PushNotifications.consume(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -590,6 +591,7 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
         UpdateDeepLink.consume(intent)
+        com.music.bitchord.data.PushNotifications.consume(intent)
     }
 }
 
@@ -758,10 +760,33 @@ private fun BitChordApp(
     val announcementsUnread by Announcements.unread.collectAsStateWithLifecycle()
     // The bell's cached badge at once; the fetch itself waits until the
     // intro has finished, so it never competes with its first frames.
+    // Push announcements need POST_NOTIFICATIONS on API 33+; asked once,
+    // after the intro, and refusing only silences the push — the bell and
+    // its badge keep working either way.
+    val announcementNotifyPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Denied: announcements still arrive in the bell. */ }
     LaunchedEffect(Unit) {
         Announcements.init(context)
         delay(2_000)
         Announcements.refresh(context)
+        val pushPrefs = context.getSharedPreferences("push_notifications", android.content.Context.MODE_PRIVATE)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            !pushPrefs.getBoolean("permission_asked", false) &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pushPrefs.edit().putBoolean("permission_asked", true).apply()
+            announcementNotifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    // Arrived by tapping a push notification (cold or warm start).
+    val pushOpenRequests by com.music.bitchord.data.PushNotifications.openRequests
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(pushOpenRequests) {
+        if (pushOpenRequests > 0) showAnnouncements = true
     }
     var showListenBrainzLogin by remember { mutableStateOf(false) }
     var showLastfmLogin by remember { mutableStateOf(false) }

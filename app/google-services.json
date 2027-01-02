@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "884349090876",
+    "project_id": "beatbliss-4d0b1",
+    "storage_bucket": "beatbliss-4d0b1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884349090876:android:343dbde32313fc95f4d739",
+        "android_client_info": {
+          "package_name": "com.dev.bitchord"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_tvvFFql0Fbv3vLgeUoM5zstt6hna-Fg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:884349090876:android:03f09c28aa19d492f4d739",
+        "android_client_info": {
+          "package_name": "com.khantme8ops.beatbliss"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_tvvFFql0Fbv3vLgeUoM5zstt6hna-Fg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

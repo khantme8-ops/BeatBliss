@@ -49,8 +49,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["bitchordVersionCode"] = 65
-extra["bitchordVersionName"] = "1.2.5"
+extra["bitchordVersionCode"] = 66
+extra["bitchordVersionName"] = "1.2.5.1"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
@@ -82,4 +82,5 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
     id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
     id("org.jetbrains.compose") version "1.10.3" apply false
+    id("com.google.gms.google-services") version "4.4.2" apply false
 }

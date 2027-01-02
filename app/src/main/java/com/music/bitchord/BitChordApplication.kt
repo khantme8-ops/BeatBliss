@@ -81,6 +81,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             InstallTracker.ping(this)
             InstallTracker.heartbeat(this)
             com.music.bitchord.data.UpdateNotifications.init(this)
+            com.music.bitchord.data.PushNotifications.init(this)
             com.music.bitchord.data.presence.AndroidPresence.install(this)
             ScrobbleRetry.flushAsync()
         }, INTRO_DEFER_MS)

@@ -109,6 +109,21 @@
             android:name="com.samsung.android.support.ongoing_activity"
             android:value="true" />
 
+        <!-- Firebase push for developer announcements (topic "announcements"). -->
+        <service
+            android:name=".data.BeatBlissMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="announcements" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification_logo" />
+
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"
