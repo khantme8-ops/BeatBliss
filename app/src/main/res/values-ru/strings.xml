@@ -118,7 +118,7 @@
     <string name="dolby_atmos_open_failed">Не удалось открыть настройки Dolby Atmos</string>
     <string name="update_available">Доступно обновление: v%1$s</string>
     <string name="software_update">Обновление ПО</string>
-    <string name="update_available_body">BeatBliss %1$s доступен для загрузки.</string>
+    <string name="update_available_body">BeatBliss доступен для загрузки.</string>
     <string name="update_downloading_body">Загрузка BeatBliss %1$s…</string>
     <string name="update_ready_body">BeatBliss %1$s готов к установке.</string>
     <string name="update_failed_body">Не удалось загрузить BeatBliss %1$s.</string>
@@ -1772,6 +1772,4 @@
     <string name="connect_addon_already">%1$s уже есть</string>
     <string name="connect_addon_failed">Не удалось добавить %1$s</string>
     <string name="connect_footer">Работает в одной сети Wi-Fi или Ethernet, через точку доступа этого телефона и через USB-модем. Сопряжённый ПК переподключается сам, даже после перезагрузки или смены IP-адреса.</string>
-    <string name="connect_download_pc">Скачать BeatBliss для ПК</string>
-    <string name="connect_download_pc_subtitle">Приложение для компьютера, бесплатно на GitHub</string>
 </resources>
