@@ -113,7 +113,7 @@
     <string name="dolby_atmos_open_failed">Dolby Atmos ayarları açılamadı</string>
     <string name="update_available">Güncelleme mevcut: v%1$s</string>
     <string name="software_update">Yazılım Güncellemesi</string>
-    <string name="update_available_body">BeatBliss %1$s indirilmeye hazır.</string>
+    <string name="update_available_body">BeatBliss indirilmeye hazır.</string>
     <string name="update_downloading_body">BeatBliss %1$s indiriliyor…</string>
     <string name="update_ready_body">BeatBliss %1$s yüklenmeye hazır.</string>
     <string name="update_failed_body">BeatBliss %1$s indirilemedi.</string>
@@ -1685,6 +1685,4 @@
     <string name="connect_addon_already">%1$s zaten burada</string>
     <string name="connect_addon_failed">%1$s eklenemedi</string>
     <string name="connect_footer">Aynı Wi-Fi veya Ethernet ağında, bu telefonun erişim noktasında ve USB üzerinden internet paylaşımında çalışır. Eşleştirilen bilgisayar, yeniden başlatma veya IP adresi değişikliğinden sonra bile kendiliğinden yeniden bağlanır.</string>
-    <string name="connect_download_pc">Bilgisayar için BeatBliss\'u indir</string>
-    <string name="connect_download_pc_subtitle">Masaüstü uygulaması, GitHub\'da ücretsiz</string>
 </resources>
