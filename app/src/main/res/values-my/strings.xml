@@ -591,7 +591,7 @@
     <string name="shared_link">မျှဝေထားတဲ့ link</string>
     <string name="opened_file">ဖွင့်ထားတဲ့ ဖိုင်</string>
     <string name="radio_started">%1$s radio စပြီ</string>
-    <string name="saved_to_bitchord_folder">Music/BitChord မှာ သိမ်းပြီးပြီ</string>
+    <string name="saved_to_bitchord_folder">Music/BeatBliss မှာ သိမ်းပြီးပြီ</string>
     <string name="nothing_downloading">Download လုပ်နေတာ ဘာမှ မရှိဘူး</string>
     <string name="nothing_to_explore">အခု စူးစမ်းစရာ ဘာမှ မရှိဘူး</string>
     <string name="no_youtube_music_results">YouTube Music က ရလဒ် မရှိဘူး</string>
@@ -1106,7 +1106,7 @@
     <string name="listen_together_custom_server_dialog_message">ဒီပါတီကို ပြင်ပ ဆာဗာတစ်ခုပေါ်မှာ လက်ခံထားပါတယ် -\n\n%1$s\n\nသင့်ပါတီ ဆာဗာကို ပြောင်းပြီး ပါတီ %2$s သို့ ဝင်ချင်ပါသလား?</string>
     <string name="listen_together_custom_server_switch_and_join">ပြောင်းပြီး ဝင်ရန်</string>
     <string name="listen_together_official_server_dialog_title">တရားဝင် ဆာဗာသို့ ပြောင်းမလား?</string>
-    <string name="listen_together_official_server_dialog_message">ဒီပါတီကို တရားဝင် BitChord ဆာဗာပေါ်မှာ လက်ခံထားပါတယ်။\n\nတရားဝင် ဆာဗာသို့ ပြန်ပြောင်းပြီး ပါတီ %1$s သို့ ဝင်ချင်ပါသလား?</string>
+    <string name="listen_together_official_server_dialog_message">ဒီပါတီကို တရားဝင် BeatBliss ဆာဗာပေါ်မှာ လက်ခံထားပါတယ်။\n\nတရားဝင် ဆာဗာသို့ ပြန်ပြောင်းပြီး ပါတီ %1$s သို့ ဝင်ချင်ပါသလား?</string>
     <string name="listen_together_switch_failed_stayed_in_party">ပါတီသို့ ဝင်လို့ မရပါ - %1$s။ ပါတီ %2$s ထဲမှာ ဆက်ရှိနေပါတယ်။</string>
     <string name="listen_together_switch_failed">ပါတီသို့ ဝင်လို့ မရပါ - %1$s။</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -1614,6 +1614,8 @@
     <string name="connect_addon_already">%1$s က ဒီမှာ ရှိနေပြီးသား</string>
     <string name="connect_addon_failed">%1$s ကို ထည့်လို့ မရခဲ့ဘူး</string>
     <string name="connect_footer">Wi-Fi သို့မဟုတ် Ethernet ကွန်ရက် တစ်ခုတည်းမှာ၊ ဒီဖုန်းရဲ့ hotspot မှာ၊ USB tethering ကနေ အလုပ်လုပ်တယ်။ တွဲထားတဲ့ PC တစ်ခုက restart လုပ်ပြီးရင် ဒါမှမဟုတ် IP လိပ်စာ ပြောင်းပြီးရင်တောင် ကိုယ်တိုင် ပြန်ချိတ်ဆက်တယ်။</string>
-    <string name="connect_download_pc">PC အတွက် BeatBliss ကို ဒေါင်းလုဒ်လုပ်ပါ</string>
-    <string name="connect_download_pc_subtitle">Desktop app၊ GitHub မှာ အခမဲ့</string>
+    <string name="announcements_title">ကြေညာချက်များ</string>
+    <string name="announcements_unread">ကြေညာချက်များ၊ မဖတ်ရသေးတာ %1$d ခု</string>
+    <string name="announcements_empty">ကြေညာချက် မရှိသေးပါဘူး။</string>
+    <string name="announcements_unavailable">ကြေညာချက်တွေ ဖွင့်လို့မရခဲ့ပါဘူး။ အင်တာနက် ချိတ်ဆက်မှု စစ်ပြီး ပြန်ကြိုးစားပါ။</string>
 </resources>
