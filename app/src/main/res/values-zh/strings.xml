@@ -103,7 +103,7 @@
     <string name="dolby_atmos_open_failed">无法打开杜比全景声设置</string>
     <string name="update_available">有可用更新：v%1$s</string>
     <string name="software_update">软件更新</string>
-    <string name="update_available_body">BeatBliss %1$s 现已可供下载。</string>
+    <string name="update_available_body">BeatBliss 现已可供下载。</string>
     <string name="update_downloading_body">正在下载 BeatBliss %1$s…</string>
     <string name="update_ready_body">BeatBliss %1$s 已准备好安装。</string>
     <string name="update_failed_body">无法下载 BeatBliss %1$s。</string>
@@ -358,7 +358,7 @@
     <string name="downloads_finished">下载 · 已完成</string>
     <string name="downloading_progress">正在下载 · %1$d%%</string>
     <string name="starting">正在开始</string>
-    <string name="saved_to_bitchord_folder">已保存到 Music/BitChord</string>
+    <string name="saved_to_bitchord_folder">已保存到 Music/BeatBliss</string>
     <string name="nothing_downloading">当前没有下载任务</string>
     <string name="nothing_to_explore">目前没有可探索的内容</string>
     <string name="no_youtube_music_results">YouTube Music 没有搜索结果</string>
@@ -1699,6 +1699,4 @@
     <string name="connect_addon_already">%1$s已存在</string>
     <string name="connect_addon_failed">无法添加%1$s</string>
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
-    <string name="connect_download_pc">下载电脑版 BeatBliss</string>
-    <string name="connect_download_pc_subtitle">桌面应用，在 GitHub 上免费获取</string>
 </resources>
